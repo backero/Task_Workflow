@@ -87,6 +87,15 @@ def amazon_sales_traffic_metrics(row):
     return {target: row[source] for source, target in fields.items() if isinstance(row.get(source), (int, float))}
 
 
+def amazon_ads_metrics(row):
+    fields = {
+        'impressions': 'ads.impressions', 'clicks': 'ads.clicks', 'ctr': 'ads.ctr',
+        'cvr': 'ads.cvr', 'orders': 'ads.orders', 'sales': 'ads.sales',
+        'spend': 'ads.spend', 'acos': 'ads.acos',
+    }
+    return {target: row[source] for source, target in fields.items() if isinstance(row.get(source), (int, float))}
+
+
 def publish_amazon_sales_traffic(history, organization_id, data, captured_at):
     """Persist each real Business Report day, including zero-sale days, once."""
     rows = data.get('salesTrafficByDate') or []
@@ -95,12 +104,19 @@ def publish_amazon_sales_traffic(history, organization_id, data, captured_at):
         if not isinstance(report_date, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', report_date):
             continue
         metrics = amazon_sales_traffic_metrics(row)
+        ads_row = next((item for item in (data.get('adsCampaignByDate') or []) if item.get('date') == report_date), None)
+        if ads_row:
+            metrics.update(amazon_ads_metrics(ads_row))
         if not metrics:
             continue
+        existing = history.find_one({'organizationId': organization_id, 'platform': 'amazon', 'date': report_date}) or {}
+        metrics = {**(existing.get('metrics') or {}), **metrics}
         report_data = {
             'status': {'state': 'ok', 'detail': 'Amazon Seller Central Sales and Traffic report.', 'at': captured_at.isoformat()},
             'reportType': 'sales_and_traffic_by_date',
         }
+        if ads_row:
+            report_data['ads'] = ads_row
         history.update_one(
             {'organizationId': organization_id, 'platform': 'amazon', 'date': report_date},
             {'$set': {
@@ -108,6 +124,21 @@ def publish_amazon_sales_traffic(history, organization_id, data, captured_at):
                 'metrics': metrics, 'data': report_data,
             }},
             upsert=True,
+        )
+    # Ads can cover days that are not in a Seller Central report yet. Store
+    # those real Amazon Ads readings too, without inventing organic metrics.
+    for ads_row in data.get('adsCampaignByDate') or []:
+        report_date = ads_row.get('date') if isinstance(ads_row, dict) else None
+        if not isinstance(report_date, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', report_date):
+            continue
+        existing = history.find_one({'organizationId': organization_id, 'platform': 'amazon', 'date': report_date}) or {}
+        metrics = {**(existing.get('metrics') or {}), **amazon_ads_metrics(ads_row)}
+        history.update_one(
+            {'organizationId': organization_id, 'platform': 'amazon', 'date': report_date},
+            {'$set': {
+                'capturedAt': captured_at, 'source': 'amazon_ads_campaign_report',
+                'metrics': metrics, 'data': {**(existing.get('data') or {}), 'ads': ads_row},
+            }}, upsert=True,
         )
 
 
@@ -165,8 +196,8 @@ def main():
                     }},
                     upsert=True,
                 )
-                if args.platform == 'amazon':
-                    publish_amazon_sales_traffic(history, org_id, data, captured_at)
+            if args.platform == 'amazon' and captured_at:
+                publish_amazon_sales_traffic(history, org_id, data, captured_at)
             print(f'{args.platform} seller mirror published to {args.database}.', flush=True)
         except Exception as exc:
             print(f'{args.platform} publish failed: {type(exc).__name__}', flush=True)

@@ -68,6 +68,8 @@ def build_mirror(capture_path):
         # separate from the current dashboard snapshot so the publisher can
         # store every report date as a truthful historical reading.
         'salesTrafficByDate': data.get('salesTrafficByDate') or [],
+        'adsCampaignByDate': data.get('adsCampaignByDate') or [],
+        'adsReports': data.get('adsReports') or {},
         'asinPerformance': asin_performance(data.get('asinPerformance')),
         'limitations': data.get('limitations') or [],
     }
