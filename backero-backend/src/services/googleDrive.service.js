@@ -105,9 +105,15 @@ async function streamFile(fileId, res) {
   const drive = await getDriveClient();
   const meta = await drive.files.get({ fileId, fields: 'name, mimeType' });
   res.setHeader('Content-Type', meta.data.mimeType || 'application/octet-stream');
-  res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(meta.data.name)}"`);
+  res.setHeader('Content-Disposition', `inline; filename="${String(meta.data.name || fileId).replace(/["\\\\\r\n]/g, '_')}"`);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   const dl = await drive.files.get({ fileId, alt: 'media' }, { responseType: 'stream' });
-  dl.data.pipe(res);
+  await new Promise((resolve, reject) => {
+    dl.data.once('error', reject);
+    res.once('error', reject);
+    dl.data.once('end', resolve);
+    dl.data.pipe(res);
+  });
 }
 
 async function deleteFile(fileId) {

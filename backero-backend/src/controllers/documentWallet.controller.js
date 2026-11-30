@@ -10,15 +10,59 @@ const { PDFParse } = require('pdf-parse');
 const { extractDocumentExpiryDate } = require('../utils/groq');
 const logger = require('../utils/logger');
 
+// Conservatively extracts only dates explicitly marked as an expiry/validity
+// date. It does not confuse issue dates or arbitrary dates with a renewal date.
+function explicitExpiryFromText(value) {
+  const text = String(value || '').replace(/[\r\n_]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  const monthIndex = { jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3, may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7, sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11 };
+  const phrase = '(?:valid(?:ity)?\\s*(?:up\\s*)?(?:to|till|until)|expir(?:y|es|ation)?(?:\\s*date)?|renew(?:al)?\\s*(?:due|by))';
+  const numeric = new RegExp(`${phrase}[^0-9]{0,24}(\\d{1,2})[\\/-](\\d{1,2})[\\/-](\\d{2,4})`, 'i').exec(text);
+  if (numeric) {
+    const day = Number(numeric[1]); const month = Number(numeric[2]) - 1;
+    const rawYear = Number(numeric[3]); const year = rawYear < 100 ? 2000 + rawYear : rawYear;
+    const date = new Date(Date.UTC(year, month, day));
+    if (date.getUTCFullYear() === year && date.getUTCMonth() === month && date.getUTCDate() === day) return date.toISOString().slice(0, 10);
+  }
+  const named = new RegExp(`${phrase}[^A-Za-z0-9]{0,24}(?:(\\d{1,2})\\s+)?([A-Za-z]{3,9})\\s*[,:-]?\\s*(20\\d{2})`, 'i').exec(text);
+  const yearFirst = new RegExp(`${phrase}[^A-Za-z0-9]{0,24}(20\\d{2})\\s*[,:-]?\\s*([A-Za-z]{3,9})(?:\\s+(\\d{1,2}))?`, 'i').exec(text);
+  if (named || yearFirst) {
+    const monthName = named ? named[2] : yearFirst[2];
+    const dayValue = named ? named[1] : yearFirst[3];
+    const year = Number(named ? named[3] : yearFirst[1]);
+    const month = monthIndex[monthName.toLowerCase()];
+    if (month !== undefined) {
+      const day = dayValue ? Number(dayValue) : new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+      const date = new Date(Date.UTC(year, month, day));
+      if (date.getUTCFullYear() === year && date.getUTCMonth() === month && date.getUTCDate() === day) return date.toISOString().slice(0, 10);
+    }
+  }
+  return null;
+}
+
 // Best-effort: reads a newly-uploaded PDF's embedded text and asks AI for its stated expiry
 // date, filling the document's expiryDate only if it isn't already set (never overwrites a
 // date the user already entered or a previous auto-detection). Never throws — a failure here
 // must not block the upload, which has already succeeded by the time this runs.
 async function autoDetectExpiryDate(document, file) {
-  if (document.expiryDate || file.mimetype !== 'application/pdf' || !process.env.GROQ_API_KEY) return;
+  if (document.expiryDate) return;
   try {
+    const filenameDate = explicitExpiryFromText(file.originalname);
+    if (filenameDate) {
+      document.expiryDate = new Date(filenameDate);
+      logger.info(`[DocumentWallet] Auto-detected expiry ${filenameDate} from filename for "${document.name}"`);
+      return;
+    }
+    if (file.mimetype !== 'application/pdf') return;
     const parser = new PDFParse({ data: file.buffer });
     const { text } = await parser.getText();
+    const textDate = explicitExpiryFromText(text);
+    if (textDate) {
+      document.expiryDate = new Date(textDate);
+      logger.info(`[DocumentWallet] Auto-detected expiry ${textDate} from PDF text for "${document.name}"`);
+      return;
+    }
+    if (!process.env.GROQ_API_KEY) return;
     if (!text || text.trim().length < 20) return; // scanned/image-only PDF — no extractable text
     const { expiryDate, reason } = await extractDocumentExpiryDate(text);
     if (expiryDate) {
@@ -259,13 +303,22 @@ exports.streamFile = asyncHandler(async (req, res) => {
 
   if (localStorage.exists(driveId)) {
     res.setHeader('Content-Type', fileMeta.type || 'application/octet-stream');
-    res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(fileMeta.name || driveId)}"`);
-    return localStorage.stream(driveId).pipe(res);
+    res.setHeader('Content-Disposition', `inline; filename="${String(fileMeta.name || driveId).replace(/["\\\\\r\n]/g, '_')}"`);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const stream = localStorage.stream(driveId);
+    stream.once('error', (err) => {
+      logger.warn(`[DocumentWallet] Local file stream failed for ${driveId}: ${err.message}`);
+      if (!res.headersSent) sendError(res, 'The stored file is unavailable. Please re-upload the attachment.', 410);
+      else res.destroy(err);
+    });
+    return stream.pipe(res);
   }
   try {
     await drive.streamFile(driveId, res);
   } catch (err) {
-    sendError(res, err.message, 502);
+    logger.warn(`[DocumentWallet] File stream failed for ${driveId}: ${err.message}`);
+    if (res.headersSent) return res.destroy(err);
+    sendError(res, 'The stored file is unavailable. Please re-upload the attachment.', err.code === 404 ? 410 : 502);
   }
 });
 
