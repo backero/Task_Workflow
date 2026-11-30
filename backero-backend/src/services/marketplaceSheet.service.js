@@ -23,6 +23,15 @@ const AMAZON_ASIN_HEADERS = [
   'Featured Offer (%)', 'Units Ordered', 'Units Ordered (B2B)', 'CVR / Unit Session (%)',
   'Ordered Product Sales (INR)', 'Ordered Product Sales B2B (INR)', 'Total Order Items', 'Total Order Items (B2B)',
 ];
+// Amazon's seller and advertising reports use different terminology from the
+// other marketplaces. Keep its daily tab deliberately small: this is the
+// business-facing view an operator can read, while every captured field stays
+// available in the separate Amazon Raw Data tab.
+const AMAZON_DAILY_HEADERS = [
+  'Date', 'Captured At', 'Source', 'Orders', 'Sales (INR)', 'Sessions', 'Page Views',
+  'Impressions', 'Clicks', 'CTR (%)', 'CVR (%)', 'Ad Orders', 'Ad Sales (INR)',
+  'Ad Spend (INR)', 'ACOS (%)',
+];
 
 function tabHeaders(snapshots) {
   const metricKeys = [...new Set(snapshots.flatMap((snapshot) => Object.keys(snapshot.metrics || {})))].sort();
@@ -55,7 +64,7 @@ function flattenSiteData(value, path = '', rows = []) {
 }
 
 async function writeSiteDataTab(sheets, spreadsheetId, platform, snapshot) {
-  const sheetName = `${PLATFORM_TABS[platform]} Site Data`;
+  const sheetName = platform === 'amazon' ? 'Amazon Raw Data' : `${PLATFORM_TABS[platform]} Site Data`;
   if (!snapshot) {
     await writeTab(sheets, spreadsheetId, sheetName, ['Path', 'Value'], [['status', 'No saved marketplace snapshot yet']]);
     return 1;
@@ -73,6 +82,37 @@ async function writeSiteDataTab(sheets, spreadsheetId, platform, snapshot) {
   const rows = flattenSiteData(exportData);
   await writeTab(sheets, spreadsheetId, sheetName, ['Path', 'Value'], rows);
   return rows.length;
+}
+
+function amazonDailyRow(snapshot) {
+  const seller = {
+    orders: firstSnapshotNumber(snapshot, ['business_reports.units_ordered', 'orders.units_ordered_today'], ['salesTraffic.unitsOrdered']),
+    sales: firstSnapshotNumber(snapshot, ['business_reports.ordered_product_sales', 'sales.ordered_product_sales_today'], ['salesTraffic.orderedProductSales']),
+    sessions: firstSnapshotNumber(snapshot, ['business_reports.sessions', 'traffic.sessions'], ['salesTraffic.sessions']),
+    pageViews: firstSnapshotNumber(snapshot, ['business_reports.page_views', 'traffic.page_views'], ['salesTraffic.pageViews']),
+    cvr: firstSnapshotNumber(snapshot, ['business_reports.unit_session_percentage', 'traffic.cvr'], ['salesTraffic.unitSessionPercentage']),
+  };
+  const ads = {
+    impressions: firstSnapshotNumber(snapshot, ['ads.impressions', 'advertising.impressions'], ['ads.impressions', 'advertising.impressions']),
+    clicks: firstSnapshotNumber(snapshot, ['ads.clicks', 'advertising.clicks'], ['ads.clicks', 'advertising.clicks']),
+    ctr: firstSnapshotNumber(snapshot, ['ads.ctr', 'ads.ctr_pct', 'advertising.ctr'], ['ads.ctr', 'advertising.ctr']),
+    cvr: firstSnapshotNumber(snapshot, ['ads.cvr', 'ads.cvr_pct', 'advertising.cvr'], ['ads.cvr', 'advertising.cvr']),
+    orders: firstSnapshotNumber(snapshot, ['ads.orders', 'ads.purchases', 'advertising.orders'], ['ads.orders', 'advertising.orders']),
+    sales: firstSnapshotNumber(snapshot, ['ads.sales', 'advertising.sales'], ['ads.sales', 'advertising.sales']),
+    spend: firstSnapshotNumber(snapshot, ['ads.spend', 'ads.cost', 'advertising.spend'], ['ads.spend', 'ads.cost', 'advertising.spend']),
+    acos: firstSnapshotNumber(snapshot, ['ads.acos', 'advertising.acos'], ['ads.acos', 'advertising.acos']),
+  };
+  return [
+    snapshot.date,
+    snapshot.capturedAt ? new Date(snapshot.capturedAt).toISOString() : '',
+    snapshot.source || '',
+    seller.orders ?? '', seller.sales ?? '', seller.sessions ?? '', seller.pageViews ?? '',
+    ads.impressions ?? '', ads.clicks ?? '',
+    ads.ctr ?? (ads.impressions && ads.clicks !== null ? (ads.clicks / ads.impressions) * 100 : ''),
+    ads.cvr ?? '', ads.orders ?? '', ads.sales ?? '', ads.spend ?? '', ads.acos ?? '',
+    // Capture status is deliberately retained in Raw Data, not mixed into KPI
+    // columns. A blank KPI means Amazon has not supplied that daily measure.
+  ];
 }
 
 function firstNumeric(metrics, candidates) {
@@ -230,9 +270,11 @@ async function syncMarketplaceSheet(organizationId) {
   const siteDataRowsByPlatform = {};
   for (const [platform, sheetName] of Object.entries(PLATFORM_TABS)) {
     const platformSnapshots = snapshots.filter((snapshot) => snapshot.platform === platform);
-    const headers = tabHeaders(platformSnapshots);
-    const metricKeys = headers.slice(CORE_HEADERS.length, -1);
-    const rows = platformSnapshots.map((snapshot) => toPlatformRow(snapshot, metricKeys));
+    const headers = platform === 'amazon' ? AMAZON_DAILY_HEADERS : tabHeaders(platformSnapshots);
+    const metricKeys = platform === 'amazon' ? [] : headers.slice(CORE_HEADERS.length, -1);
+    const rows = platformSnapshots.map((snapshot) => platform === 'amazon'
+      ? amazonDailyRow(snapshot)
+      : toPlatformRow(snapshot, metricKeys));
     await writeTab(sheets, config.sheetId, sheetName, headers, rows);
     rowsByPlatform[platform] = rows.length;
     const latest = platformSnapshots.at(-1);

@@ -173,6 +173,70 @@ function parseSalesTrafficReport(text) {
   return rows;
 }
 
+function scrollSalesTrafficTable(scrollLeft) {
+  const script = `(() => {
+    const scroller = Array.from(document.querySelectorAll('div')).find((element) =>
+      element.scrollWidth > element.clientWidth + 200
+      && element.innerText.includes('Ordered Product Sales')
+      && element.innerText.includes('Sessions - Total'));
+    if (!scroller) return false;
+    scroller.scrollLeft = ${Number(scrollLeft) || 0};
+    return true;
+  })()`;
+  return /true/i.test(browser('eval', script));
+}
+
+function salesTrafficTableSlice() {
+  const script = `(() => {
+    const validHeader = /^(Date|Sessions - Total|Page Views - Total|Unit Session Percentage)$/;
+    const container = Array.from(document.querySelectorAll('div')).find((element) =>
+      element.children.length >= 2 && element.innerText.includes('Ordered Product Sales')
+      && element.innerText.includes('Sessions - Total'));
+    if (!container) return JSON.stringify({ headers: [], cells: [] });
+    const visible = (element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0 && rect.y > 150 && rect.y < window.innerHeight + 80;
+    };
+    const textOf = (element) => String(element.innerText || '').replace(/\\s+/g, ' ').trim();
+    const cells = Array.from(container.querySelectorAll('a, div')).filter((element) =>
+      visible(element) && element.children.length === 0 && textOf(element))
+      .map((element) => { const rect = element.getBoundingClientRect(); return { text: textOf(element), x: Math.round(rect.x), y: Math.round(rect.y) }; });
+    const headers = Array.from(document.querySelectorAll('*')).filter((element) => {
+      const text = textOf(element); return visible(element) && validHeader.test(text);
+    }).map((element) => { const rect = element.getBoundingClientRect(); return { text: textOf(element), x: Math.round(rect.x) }; });
+    return JSON.stringify({ headers, cells });
+  })()`;
+  const parsed = parseBrowserJson(browser('eval', script));
+  return parsed && Array.isArray(parsed.cells) ? parsed : { headers: [], cells: [] };
+}
+
+function enrichSalesTrafficRows(rows) {
+  // Seller Central virtualises the right-hand traffic columns. Read only the
+  // cells presently rendered after a horizontal scroll, and join them to the
+  // matching visible date. Missing cells stay absent rather than becoming 0.
+  if (!rows.length || !scrollSalesTrafficTable(1300)) return rows;
+  browser('wait', '350');
+  const slice = salesTrafficTableSlice();
+  const headers = [...new Map((slice.headers || []).map((header) => [header.x, header])).values()];
+  const byDate = new Map(rows.map((row) => [row.date, row]));
+  for (const visibleRow of visualRows(slice.cells)) {
+    const dateCell = visibleRow.cells.find((cell) => reportDateToIso(cell.text));
+    const row = dateCell && byDate.get(reportDateToIso(dateCell.text));
+    if (!row) continue;
+    for (const cell of visibleRow.cells) {
+      const header = headers.reduce((closest, candidate) =>
+        (!closest || Math.abs(candidate.x - cell.x) < Math.abs(closest.x - cell.x) ? candidate : closest), null);
+      const amount = parseReportNumber(cell.text);
+      if (amount === null || !header) continue;
+      if (header.text === 'Sessions - Total') row.sessions = amount;
+      if (header.text === 'Page Views - Total') row.pageViews = amount;
+      if (header.text === 'Unit Session Percentage') row.unitSessionPercentage = amount;
+    }
+  }
+  scrollSalesTrafficTable(0);
+  return rows;
+}
+
 function parseBrowserJson(output) {
   // `agent-browser eval` prints a JSON string when an expression returns
   // JSON.stringify(...). Unwrap both the CLI envelope and the payload so a
@@ -376,7 +440,8 @@ function collectSalesTrafficReport(capturedAt) {
     browser('wait', '1500');
     body = browser('get', 'text', 'body');
   }
-  return parseSalesTrafficReport(body).map((row) => ({ ...row, capturedAt }));
+  const rows = parseSalesTrafficReport(body);
+  return enrichSalesTrafficRows(rows).map((row) => ({ ...row, capturedAt }));
 }
 
 function capture() {

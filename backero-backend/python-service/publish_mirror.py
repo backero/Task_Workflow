@@ -80,6 +80,9 @@ def amazon_sales_traffic_metrics(row):
         'totalOrderItemsB2b': 'business_reports.total_order_items_b2b',
         'averageSalesPerOrderItem': 'business_reports.average_sales_per_order_item',
         'averageSalesPerOrderItemB2b': 'business_reports.average_sales_per_order_item_b2b',
+        'sessions': 'business_reports.sessions',
+        'pageViews': 'business_reports.page_views',
+        'unitSessionPercentage': 'business_reports.unit_session_percentage',
     }
     return {target: row[source] for source, target in fields.items() if isinstance(row.get(source), (int, float))}
 
