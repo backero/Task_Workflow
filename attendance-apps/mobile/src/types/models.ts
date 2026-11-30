@@ -47,6 +47,22 @@ export interface AttendanceRecord {
   correction_history: unknown[];
 }
 
+/** One row of GET /attendance/today — an admin/manager's team-wide view,
+ * distinct from AttendanceRecord (that one is always the signed-in user's
+ * own history). `status` is null for an employee with no Attendance row
+ * derived yet today (e.g. hasn't punched and no default-status day has
+ * run), not an error state. */
+export interface TeamAttendanceRow {
+  employee_id: string;
+  employee_code: string;
+  full_name: string;
+  department_name: string | null;
+  status: AttendanceStatus | null;
+  check_in: string | null;
+  check_out: string | null;
+  is_corrected: boolean;
+}
+
 export interface TokenPair {
   access_token: string;
   refresh_token: string;

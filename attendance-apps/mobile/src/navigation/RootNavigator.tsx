@@ -1,10 +1,11 @@
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {LayoutDashboard, History, CalendarDays, MapPin, UserRound} from 'lucide-react-native';
+import {LayoutDashboard, History, CalendarDays, MapPin, UserRound, Users} from 'lucide-react-native';
 import React from 'react';
 import BootSplash from 'react-native-bootsplash';
 
+import {hasAccess} from '../auth/permissions';
 import {useAuth} from '../auth/useAuth';
 import AttendanceHistoryScreen from '../screens/AttendanceHistoryScreen';
 import DashboardScreen from '../screens/DashboardScreen';
@@ -12,7 +13,9 @@ import FieldSessionScreen from '../screens/FieldSessionScreen';
 import HolidaysScreen from '../screens/HolidaysScreen';
 import LoginScreen from '../screens/LoginScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import TeamDashboardScreen from '../screens/TeamDashboardScreen';
 import {useGetMyEmployeeProfileQuery} from '../store/employeesApi';
+import {useGetCurrentUserQuery} from '../store/userApi';
 import {neutral, primary, surface} from '../theme/palette';
 import { Pressable } from 'react-native';
 
@@ -56,6 +59,10 @@ function HolidaysIcon(props: TabIconProps): React.JSX.Element {
   return <CalendarDays {...props} />;
 }
 
+function TeamIcon(props: TabIconProps): React.JSX.Element {
+  return <Users {...props} />;
+}
+
 function AppTabNavigator(): React.JSX.Element {
   // Mirrors apps/employee-web's Layout.tsx: the Field Session tab only
   // appears for FIELD-category employees. `skip` never applies here since
@@ -64,6 +71,11 @@ function AppTabNavigator(): React.JSX.Element {
   // Field Session tab, which is correct either way).
   const {data: employee} = useGetMyEmployeeProfileQuery();
   const isFieldEmployee = employee?.category === 'FIELD';
+  // Admin-only tabs (same attendance:read gate as the web's Attendance
+  // Board) — a non-admin employee simply never sees this tab, rather than
+  // seeing it and hitting a 403 on open.
+  const {data: currentUser} = useGetCurrentUserQuery();
+  const canViewTeam = hasAccess(currentUser?.role, currentUser?.permissions, 'attendance:read');
 
   return (
     <AppTabs.Navigator screenOptions={tabBarScreenOptions}>
@@ -72,6 +84,13 @@ function AppTabNavigator(): React.JSX.Element {
         component={DashboardScreen}
         options={{tabBarIcon: DashboardIcon, animation: 'shift', headerShown: false}}
       />
+      {canViewTeam ? (
+        <AppTabs.Screen
+          name="Team"
+          component={TeamDashboardScreen}
+          options={{title: 'Team', tabBarIcon: TeamIcon, animation: 'shift', headerShown: false}}
+        />
+      ) : null}
       <AppTabs.Screen
         name="History"
         component={AttendanceHistoryScreen}

@@ -5,7 +5,7 @@
  * backend's schemas). Keeping the mapping here, at the API boundary, means
  * every screen stays untouched by the backend swap.
  */
-import type {AttendanceRecord, Employee, Holiday, WorkSchedule} from '../types/models';
+import type {AttendanceRecord, Employee, Holiday, TeamAttendanceRow, WorkSchedule} from '../types/models';
 
 interface NodeAttendance {
   _id: string;
@@ -30,6 +30,30 @@ export function mapAttendance(row: NodeAttendance): AttendanceRecord {
     status: row.status,
     is_corrected: row.isCorrected,
     correction_history: row.correctionHistory ?? [],
+  };
+}
+
+interface NodeTeamAttendanceRow {
+  employeeId: string;
+  employeeCode: string;
+  fullName: string;
+  departmentName: string | null;
+  status: TeamAttendanceRow['status'];
+  checkIn: string | null;
+  checkOut: string | null;
+  isCorrected: boolean;
+}
+
+export function mapTeamAttendanceRow(row: NodeTeamAttendanceRow): TeamAttendanceRow {
+  return {
+    employee_id: row.employeeId,
+    employee_code: row.employeeCode,
+    full_name: row.fullName,
+    department_name: row.departmentName,
+    status: row.status,
+    check_in: row.checkIn,
+    check_out: row.checkOut,
+    is_corrected: row.isCorrected,
   };
 }
 
