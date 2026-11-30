@@ -30,6 +30,7 @@ export const attendanceStatusColors: Record<AttendanceStatus, StatusTone> = {
   PRESENT: {bg: '#DCFCE7', text: '#15803D', icon: CheckCircleOutlined, label: 'Present'},
   ABSENT: {bg: '#FEE2E2', text: '#B91C1C', icon: CloseCircleOutlined, label: 'Absent'},
   LATE: {bg: '#FEF3C7', text: '#B45309', icon: ClockCircleOutlined, label: 'Late'},
+  EARLY_LEAVE: {bg: '#FFEDD5', text: '#C2410C', icon: WarningOutlined, label: 'Early Leave'},
   HALF_DAY: {bg: '#DBEAFE', text: '#1D4ED8', icon: MinusCircleOutlined, label: 'Half Day'},
   ON_LEAVE: {bg: '#EDE9FE', text: '#6D28D9', icon: CalendarOutlined, label: 'On Leave'},
   HOLIDAY: {bg: '#CCFBF1', text: '#0F766E', icon: StarOutlined, label: 'Holiday'},

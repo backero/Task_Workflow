@@ -27,6 +27,7 @@ export type AttendanceStatus =
   | 'PRESENT'
   | 'ABSENT'
   | 'LATE'
+  | 'EARLY_LEAVE'
   | 'HALF_DAY'
   | 'ON_LEAVE'
   | 'HOLIDAY'

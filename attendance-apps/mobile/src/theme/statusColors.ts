@@ -17,6 +17,7 @@ export const attendanceStatusColors: Record<AttendanceStatus, StatusTone> = {
   PRESENT: {bg: '#DCFCE7', text: '#15803D', label: 'Present'},
   ABSENT: {bg: '#FEE2E2', text: '#B91C1C', label: 'Absent'},
   LATE: {bg: '#FEF3C7', text: '#B45309', label: 'Late'},
+  EARLY_LEAVE: {bg: '#FFEDD5', text: '#C2410C', label: 'Early Leave'},
   HALF_DAY: {bg: '#DBEAFE', text: '#1D4ED8', label: 'Half Day'},
   ON_LEAVE: {bg: '#EDE9FE', text: '#6D28D9', label: 'On Leave'},
   HOLIDAY: {bg: '#CCFBF1', text: '#0F766E', label: 'Holiday'},
