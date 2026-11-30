@@ -30,7 +30,7 @@ const DEFAULT_FORM_VALUES = {
   employee_code: '', full_name: '', phone: '', department_id: '', designation_id: '', category: 'OFFICE', date_of_joining: '', user_id: '',
   employment_type: 'FULL_TIME', shift_start_time: '', shift_end_time: '', half_day_min_hours: '',
   bank_name: '', bank_ifsc: '', bank_account_number: '', bank_branch: '', bank_account_type: '',
-  pay_type: 'ATTENDANCE_BASED', pan: '', location: '',
+  pay_type: 'ATTENDANCE_BASED', pan: '', location: '', biometric_device_id: '',
 };
 
 // Best-effort match of a User's free-text department against the relational
@@ -114,6 +114,7 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
             bank_account_number: editEmployee.bankAccountNumber || '', bank_branch: editEmployee.bankBranch || '',
             bank_account_type: editEmployee.bankAccountType || '',
             pay_type: editEmployee.payType || 'ATTENDANCE_BASED', pan: editEmployee.pan || '', location: editEmployee.location || '',
+            biometric_device_id: editEmployee.biometricDeviceId || '',
           }
         : DEFAULT_FORM_VALUES
       );
@@ -137,6 +138,7 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
         bank_account_number: data.bank_account_number, bank_branch: data.bank_branch,
         bank_account_type: data.bank_account_type,
         pay_type: data.pay_type, pan: data.pan, location: data.location,
+        biometric_device_id: data.biometric_device_id,
       };
       if (isEdit) return api.patch(`/employees/${editEmployee._id}`, payload);
       return api.post('/employees', { ...payload, employee_code: data.employee_code, date_of_joining: data.date_of_joining });
@@ -348,6 +350,14 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
               <Controller name="location" control={control} render={({ field }) => <Input {...field} placeholder="Chennai" />} />
             </Col>
           </Row>
+
+          <div>
+            <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Biometric Device ID</Text>
+            <Controller name="biometric_device_id" control={control} render={({ field }) => <Input {...field} placeholder="PIN enrolled on the fingerprint device" />} />
+            <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>
+              Only needed if this employee punches on a biometric device — the ID/PIN they're enrolled under there. Leave blank otherwise.
+            </Text>
+          </div>
 
           <div>
             <Text strong style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>Bank Details (for payslips)</Text>

@@ -43,6 +43,14 @@ const employeeSchema = new mongoose.Schema({
   payType: { type: String, enum: ['ATTENDANCE_BASED', 'FIXED'], default: 'ATTENDANCE_BASED' },
   pan: { type: String, default: null },
   location: { type: String, default: null },
+  // The user ID/PIN this employee is enrolled under on a biometric device —
+  // not the same as employeeCode. Device enrollment typically only accepts a
+  // short numeric/alphanumeric ID set locally on the device itself, so it
+  // can't be assumed to match our "EMP-001"-style codes. admsPush.service.js
+  // matches an incoming punch's PIN against this field first, falling back
+  // to employeeCode so CSV import (which already relies on employeeCode)
+  // keeps working unchanged for orgs that never set this.
+  biometricDeviceId: { type: String, default: null, trim: true },
 
   // Part-time employees commonly work different hours than the org default
   // (e.g. a 10:00-14:00 shift vs the standard 09:00-18:00) — these three are

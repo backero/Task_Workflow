@@ -26,18 +26,28 @@ exports.list = asyncHandler(async (req, res) => {
 
 exports.create = asyncHandler(async (req, res) => {
   const orgId = req.user.organizationId;
-  const { name, vendor, location_label: locationLabel, connection_secret_ref: connectionSecretRef } = req.body;
+  const { name, vendor, location_label: locationLabel, connection_secret_ref: connectionSecretRef, serial_number: serialNumber } = req.body;
   if (!name) return sendError(res, 'name is required.', 422);
+  if (vendor === 'ADMS_PUSH' && !serialNumber) {
+    return sendError(res, 'serial_number is required for ADMS_PUSH devices — find it on the device under Comm > Ethernet or Cloud Server Setting.', 422);
+  }
 
-  const device = await BiometricDevice.create({
-    organizationId: orgId,
-    name,
-    vendor: vendor || 'MOCK',
-    locationLabel: locationLabel || null,
-    connectionSecretRef: connectionSecretRef || null,
-    status: 'UNKNOWN',
-    createdBy: req.user._id,
-  });
+  let device;
+  try {
+    device = await BiometricDevice.create({
+      organizationId: orgId,
+      name,
+      vendor: vendor || 'MOCK',
+      locationLabel: locationLabel || null,
+      connectionSecretRef: connectionSecretRef || null,
+      serialNumber: serialNumber || null,
+      status: 'UNKNOWN',
+      createdBy: req.user._id,
+    });
+  } catch (err) {
+    if (err.code === 11000) return sendError(res, 'That serial number is already registered to another device.', 409);
+    throw err;
+  }
 
   await recordAuditEvent({
     organizationId: orgId, actorUserId: req.user._id, action: 'device.create',

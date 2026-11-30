@@ -107,7 +107,7 @@ exports.create = asyncHandler(async (req, res) => {
     employment_type: employmentType, shift_start_time: shiftStartTime, shift_end_time: shiftEndTime,
     half_day_min_hours: halfDayMinHours, bank_name: bankName, bank_ifsc: bankIfsc,
     bank_account_number: bankAccountNumber, bank_branch: bankBranch, bank_account_type: bankAccountType,
-    pay_type: payType, pan, location } = req.body;
+    pay_type: payType, pan, location, biometric_device_id: biometricDeviceId } = req.body;
 
   if (!employeeCode || !fullName || !departmentId || !designationId || !category || !dateOfJoining) {
     return sendError(res, 'employee_code, full_name, department_id, designation_id, category, and date_of_joining are required.', 422);
@@ -148,6 +148,7 @@ exports.create = asyncHandler(async (req, res) => {
     payType: payType || undefined,
     pan: pan || null,
     location: location || null,
+    biometricDeviceId: biometricDeviceId || null,
     createdBy: req.user._id,
   });
   sendSuccess(res, { employee: await toResponse(employee) }, 'Employee created', 201);
@@ -194,6 +195,7 @@ exports.update = asyncHandler(async (req, res) => {
   if (body.pay_type !== undefined) employee.payType = body.pay_type;
   if (body.pan !== undefined) employee.pan = body.pan || null;
   if (body.location !== undefined) employee.location = body.location || null;
+  if (body.biometric_device_id !== undefined) employee.biometricDeviceId = body.biometric_device_id || null;
   employee.updatedBy = req.user._id;
 
   await employee.save();

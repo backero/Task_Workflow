@@ -16,6 +16,7 @@ const P = ATTENDANCE_PERMISSIONS;
 
 router.post('/sessions/start', ctrl.startSession);
 router.post('/sessions/:sessionId/end', ctrl.endSession);
+router.post('/sessions/:sessionId/admin-end', requireAttendancePermission(P.LOCATION_VIEW_LIVE), ctrl.adminEndSession);
 router.post('/batch', ctrl.batchUpload);
 router.get('/live', requireAttendancePermission(P.LOCATION_VIEW_LIVE), ctrl.liveLocations);
 router.get('/sessions/:sessionId/history', requireAttendancePermission(P.LOCATION_VIEW_HISTORY), ctrl.sessionHistory);

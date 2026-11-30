@@ -69,6 +69,7 @@ const savedQuotesRoutes       = require('./src/routes/savedQuotes.routes');
 const productHistoryRoutes    = require('./src/routes/productHistory.routes');
 const remainderRoutes         = require('./src/routes/remainder.routes');
 const waChatsRoutes           = require('./src/routes/waChats.routes');
+const admsPushRoutes          = require('./src/routes/admsPush.routes');
 
 const app = express();
 const server = http.createServer(app);
@@ -245,6 +246,10 @@ app.use('/api/saved-quotes', savedQuotesRoutes);
 app.use('/api/product-history', productHistoryRoutes);
 app.use('/api/remainders', remainderRoutes);
 app.use('/api/wa-chats', waChatsRoutes);
+// Mounted at the root, not under /api — ZKTeco/eSSL device firmware always
+// hits a fixed /iclock/... path regardless of the server URL configured on
+// the device, and can't send our JWT auth. See admsPush.routes.js.
+app.use('/iclock', admsPushRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {
@@ -264,6 +269,7 @@ if (process.env.NODE_ENV !== 'test') {
   const { initSyncJob } = require('./src/jobs/syncMarketplaceData.job');
   const { initSellerHistoryJob } = require('./src/jobs/archiveSellerHistory.job');
   const { initMarketplaceSheetJob } = require('./src/jobs/syncMarketplaceSheet.job');
+  const { initLocationSessionCleanupJob } = require('./src/jobs/locationSessionCleanup.job');
   // Cron jobs send real WhatsApp/in-app notifications against the live database.
   // Only auto-start on Render (NODE_ENV=production, set in render.yaml); a local
   // dev run would otherwise fire duplicate real notifications alongside prod.
@@ -273,6 +279,7 @@ if (process.env.NODE_ENV !== 'test') {
     initSyncJob();
     initSellerHistoryJob();
     initMarketplaceSheetJob();
+    initLocationSessionCleanupJob();
   } else {
     logger.info('[Automation] Skipped — not running in production (set FORCE_AUTOMATION=true to override for local testing)');
     logger.info('[Marketplace Sync] Skipped — not running in production (set FORCE_AUTOMATION=true to override for local testing)');

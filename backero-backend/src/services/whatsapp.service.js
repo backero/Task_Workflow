@@ -558,6 +558,17 @@ const sendDispatchedFeedbackRequest = async (phone, { name, product }) => {
   return sendMessage(phone, msg);
 };
 
+const sendHolidayAnnouncement = async (phone, { name, date, isRecurringAnnually }) => {
+  const dateStr = new Date(date).toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const msg =
+    `📅 *Holiday Announcement*\n\n` +
+    `*${name}*\n` +
+    `🗓️ ${dateStr}${isRecurringAnnually ? ' (repeats every year)' : ''}\n\n` +
+    `The office will be closed on this day.\n\n` +
+    `_— Backero HR_`;
+  return sendMessage(phone, msg);
+};
+
 const sendOverdueFollowUpRepAlert = async (phone, { leadName, leadPhone, daysOverdue, leadId }) => {
   const msg =
     `⚠️ *Follow-up Overdue — Backero CRM*\n\n` +
@@ -601,6 +612,7 @@ module.exports = {
   sendDispatchedFeedbackRequest,
   sendOverdueFollowUpRepAlert,
   sendStaleLeadManagerAlert,
+  sendHolidayAnnouncement,
   sendDailyReport,
   sendDailyReportWithPDF,
   getStatus,

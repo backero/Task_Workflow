@@ -9,11 +9,20 @@ const { getOrCreatePeriodForDate } = require('./attendancePeriods.service');
 const processor = require('./attendanceProcessor.service');
 
 /**
+ * `resolvedEmployeeId`: pass this when the caller already matched the
+ * employee by something other than employeeCode (e.g. admsPush.service.js
+ * matches a device PIN against Employee.biometricDeviceId first) — skips
+ * the employeeCode lookup below so deviceEmployeeRef can stay the device's
+ * raw, unresolved identifier (needed for the "unmatched" exceptions view)
+ * without that raw value also having to equal the employeeCode.
  * @returns {Promise<{event, wasNewlyInserted: boolean}>}
  */
-async function ingestEvent(organizationId, { deviceId = null, deviceEmployeeRef, eventType, rawEvent, source, dedupeKey, eventTimestamp }, { io } = {}) {
-  const employee = await Employee.findOne({ organizationId, employeeCode: deviceEmployeeRef, deletedAt: null });
-  const employeeId = employee ? employee._id : null;
+async function ingestEvent(organizationId, { deviceId = null, deviceEmployeeRef, eventType, rawEvent, source, dedupeKey, eventTimestamp, resolvedEmployeeId }, { io } = {}) {
+  let employeeId = resolvedEmployeeId || null;
+  if (!employeeId) {
+    const employee = await Employee.findOne({ organizationId, employeeCode: deviceEmployeeRef, deletedAt: null });
+    employeeId = employee ? employee._id : null;
+  }
 
   // Idempotent insert — if dedupeKey already exists for this org, return the
   // existing row untouched (AttendanceEvent is immutable/append-only).

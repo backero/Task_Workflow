@@ -58,6 +58,20 @@ exports.batchUpload = asyncHandler(async (req, res) => {
   sendSuccess(res, { accepted_count: accepted, duplicate_count: duplicates });
 });
 
+// Manual fallback for a session a device never ended cleanly (offline at
+// stop-time, app killed/uninstalled, etc.) — the hourly timeout sweep
+// (jobs/locationSessionCleanup.job.js) closes these automatically after
+// LOCATION_DEFAULTS.SESSION_TIMEOUT_HOURS, but an admin may need to unblock
+// the employee sooner since a stuck open session blocks a new one from
+// starting (location.service.js#startSession's 409 check).
+exports.adminEndSession = asyncHandler(async (req, res) => {
+  const session = await locationService.getSessionOr404(req.user.organizationId, req.params.sessionId);
+  const updated = await locationService.endSession(req.user.organizationId, {
+    sessionId: session._id, employeeId: session.employeeId, isAdmin: true, reason: 'ADMIN_STOPPED',
+  });
+  sendSuccess(res, { session: updated }, 'Session ended');
+});
+
 exports.liveLocations = asyncHandler(async (req, res) => {
   const rows = await locationService.listLiveLocations(req.user.organizationId);
   sendSuccess(res, { locations: rows });

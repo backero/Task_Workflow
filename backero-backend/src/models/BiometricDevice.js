@@ -13,6 +13,14 @@ const biometricDeviceSchema = new mongoose.Schema({
   vendor: { type: String, required: true, default: 'MOCK' },
   locationLabel: { type: String, default: null },
   connectionSecretRef: { type: String, default: null },
+  // The device's own serial number, as shown on its menu (Comm -> Ethernet/
+  // Cloud Server Setting screen). ADMS_PUSH devices announce only their SN
+  // (no org/auth context) when they push — this is the one field we can use
+  // to look the device up, unscoped by organizationId, before we even know
+  // which org it belongs to. Globally unique (a serial number only ever
+  // belongs to one physical device), sparse since every other vendor leaves
+  // it null.
+  serialNumber: { type: String, default: null, unique: true, sparse: true, trim: true },
   lastSeenAt: { type: Date, default: null },
   status: { type: String, enum: ['ONLINE', 'OFFLINE', 'UNKNOWN'], default: 'UNKNOWN' },
   // Device clock minus server clock, from a future adapter's

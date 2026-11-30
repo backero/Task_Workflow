@@ -11,20 +11,22 @@ const { Title, Text } = Typography;
 const VENDORS = [
   { value: 'MOCK', label: 'Mock (test)' },
   { value: 'CSV_IMPORT', label: 'CSV Import' },
+  { value: 'ADMS_PUSH', label: 'ZKTeco / eSSL (ADMS push)' },
 ];
 
 const STATUS_COLOR = { ONLINE: 'green', OFFLINE: 'red', UNKNOWN: 'default' };
 
 function AddDeviceDrawer({ open, onClose }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState({ name: '', vendor: 'MOCK', location_label: '', connection_secret_ref: '' });
+  const [form, setForm] = useState({ name: '', vendor: 'MOCK', location_label: '', connection_secret_ref: '', serial_number: '' });
+  const isAdms = form.vendor === 'ADMS_PUSH';
 
   const mutation = useMutation({
     mutationFn: (body) => api.post('/devices', body),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['devices'] });
       toast.success('Device registered');
-      setForm({ name: '', vendor: 'MOCK', location_label: '', connection_secret_ref: '' });
+      setForm({ name: '', vendor: 'MOCK', location_label: '', connection_secret_ref: '', serial_number: '' });
       onClose();
     },
     onError: (err) => toast.error(err.response?.data?.message || 'Failed to register device'),
@@ -36,7 +38,13 @@ function AddDeviceDrawer({ open, onClose }) {
       footer={
         <Space style={{ width: '100%' }}>
           <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
-          <Button type="primary" style={{ flex: 1 }} loading={mutation.isPending} disabled={!form.name.trim()} onClick={() => mutation.mutate(form)}>Add Device</Button>
+          <Button
+            type="primary" style={{ flex: 1 }} loading={mutation.isPending}
+            disabled={!form.name.trim() || (isAdms && !form.serial_number.trim())}
+            onClick={() => mutation.mutate(form)}
+          >
+            Add Device
+          </Button>
         </Space>
       }
     >
@@ -48,8 +56,19 @@ function AddDeviceDrawer({ open, onClose }) {
         <div>
           <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Vendor</Text>
           <Select value={form.vendor} onChange={(v) => setForm((f) => ({ ...f, vendor: v }))} style={{ width: '100%' }} options={VENDORS} />
-          <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>Only CSV Import actually ingests punches today — other vendors register but "Sync" is a stub.</Text>
+          <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>
+            CSV Import and ADMS Push actually ingest punches; other vendors register but "Sync" is a stub.
+          </Text>
         </div>
+        {isAdms && (
+          <div>
+            <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Serial Number *</Text>
+            <Input value={form.serial_number} onChange={(e) => setForm((f) => ({ ...f, serial_number: e.target.value }))} placeholder="As shown on the device" />
+            <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>
+              Find this under the device's Comm → Ethernet or Cloud Server Setting menu — it's how we match incoming punches to this device.
+            </Text>
+          </div>
+        )}
         <div>
           <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Location Label</Text>
           <Input value={form.location_label} onChange={(e) => setForm((f) => ({ ...f, location_label: e.target.value }))} placeholder="Main entrance" />
@@ -173,6 +192,7 @@ export default function Devices() {
   const columns = [
     { title: 'Name', dataIndex: 'name', key: 'name', render: (v) => <Text strong>{v}</Text> },
     { title: 'Vendor', dataIndex: 'vendor', key: 'vendor', render: (v) => <Tag>{v}</Tag> },
+    { title: 'Serial Number', dataIndex: 'serialNumber', key: 'serialNumber', render: (v) => v || '—' },
     { title: 'Location', dataIndex: 'locationLabel', key: 'locationLabel', render: (v) => v || '—' },
     { title: 'Status', dataIndex: 'status', key: 'status', align: 'center', render: (v) => <Tag color={STATUS_COLOR[v] || 'default'}>{v}</Tag> },
     { title: 'Last Seen', dataIndex: 'lastSeenAt', key: 'lastSeenAt', render: (v) => v ? dayjs(v).format('DD MMM, HH:mm') : '—' },
@@ -181,7 +201,9 @@ export default function Devices() {
       title: 'Actions', key: 'actions', align: 'right',
       render: (_, d) => (
         <Space size={4}>
-          <Button type="text" size="small" icon={<RefreshCw size={14} />} title="Sync" loading={syncMutation.isPending} onClick={() => syncMutation.mutate(d._id)} />
+          {d.vendor !== 'ADMS_PUSH' && (
+            <Button type="text" size="small" icon={<RefreshCw size={14} />} title="Sync" loading={syncMutation.isPending} onClick={() => syncMutation.mutate(d._id)} />
+          )}
           {d.vendor === 'CSV_IMPORT' && (
             <>
               <Button type="text" size="small" icon={<SettingsIcon size={14} />} title="Import Config" onClick={() => setConfigDevice(d)} />
