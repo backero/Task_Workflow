@@ -19,9 +19,8 @@ const dryRun = process.argv.includes('--dry-run');
 
 async function run() {
   if (!process.env.MONGODB_URI) throw new Error('MONGODB_URI is required');
-  if (!(await drive.hasWriteCredentials())) throw new Error('Google Drive is not connected/configured for uploads');
-
   await mongoose.connect(process.env.MONGODB_URI);
+  if (!(await drive.hasWriteCredentials())) throw new Error('Google Drive is not connected/configured for uploads');
   const docs = await Document.find({ 'versions.files.driveId': { $ne: '' } });
   const orgs = new Map();
   const result = { migrated: 0, alreadyOnDrive: 0, missingLocalFile: [], failed: [] };
