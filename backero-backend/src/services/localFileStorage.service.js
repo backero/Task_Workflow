@@ -23,6 +23,10 @@ function save(buffer, fileId) {
   fs.writeFileSync(filePath(fileId), buffer);
 }
 
+function readBuffer(fileId) {
+  return fs.readFileSync(filePath(fileId));
+}
+
 function stream(fileId) {
   return fs.createReadStream(filePath(fileId));
 }
@@ -35,4 +39,4 @@ function remove(fileId) {
   }
 }
 
-module.exports = { exists, save, stream, remove };
+module.exports = { exists, save, readBuffer, stream, remove };
