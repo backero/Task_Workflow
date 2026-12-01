@@ -32,6 +32,7 @@ import CheckInPage from './pages/attendance/CheckInPage';
 import AttendancePolicy from './pages/attendance/AttendancePolicy';
 import AdvanceManagement from './pages/attendance/AdvanceManagement';
 import MyAdvances from './pages/attendance/MyAdvances';
+import Settlements from './pages/attendance/Settlements';
 import RemainderPage from './pages/crm/RemainderPage';
 
 // Dashboard pages
@@ -259,6 +260,7 @@ export default function App() {
           <Route path="/attendance/leave" element={<PermissionRoute permission={['leave:read', 'leave:manage', 'leave:approve']}><LeaveManagement /></PermissionRoute>} />
           <Route path="/attendance/policy" element={<PermissionRoute permission="rules:configure"><AttendancePolicy /></PermissionRoute>} />
           <Route path="/attendance/advances" element={<PermissionRoute permission={['payroll:read', 'payroll:manage_config']}><AdvanceManagement /></PermissionRoute>} />
+          <Route path="/attendance/settlements" element={<PermissionRoute permission={['payroll:read', 'payroll:manage_config']}><Settlements /></PermissionRoute>} />
           <Route path="/my-attendance" element={<MyAttendance />} />
           <Route path="/my-payroll" element={<MyPayroll />} />
           <Route path="/my-leave" element={<MyLeave />} />

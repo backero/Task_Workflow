@@ -142,6 +142,7 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
           { label: 'Location', to: '/attendance/location' },
           { label: 'Payroll', to: '/attendance/payroll' },
           { label: 'Advance & Recovery', to: '/attendance/advances' },
+          { label: 'Settlements', to: '/attendance/settlements' },
           { label: 'Leave', to: '/attendance/leave' },
         ],
       }],
