@@ -389,6 +389,10 @@ def read_in_open_page(page) -> dict[str, str]:
         page.wait_for_timeout(6_000)
         text = page.inner_text("body")
         if ads_login_required(text):
+            # Ads has its own session, separate from the connected Seller
+            # Panel. Put that exact sign-in tab in front so the owner can
+            # complete the one unavoidable interactive step immediately.
+            page.bring_to_front()
             raise AdsLoginRequired()
         a = None
         for _ in range(25):
