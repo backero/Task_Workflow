@@ -12,6 +12,8 @@ const AttendancePolicy = require('../models/AttendancePolicy');
 const { asyncHandler, sendSuccess, sendError, paginate, paginateResponse } = require('../utils/helpers');
 const processor = require('../services/attendanceProcessor.service');
 const { recordAuditEvent } = require('../services/attendanceAudit.service');
+const { getOrCreatePeriodForDate } = require('../services/attendancePeriods.service');
+const { ATTENDANCE_STATUSES } = require('../utils/attendanceConstants');
 
 function parseDateOnly(dateStr) {
   const d = dateStr ? new Date(dateStr) : new Date();
@@ -218,4 +220,108 @@ exports.getExceptions = asyncHandler(async (req, res) => {
   const { skip, limit: lim } = paginate(page, limit);
   const rows = await AttendanceEvent.find(q).sort({ eventTimestamp: -1 }).skip(skip).limit(lim);
   sendSuccess(res, paginateResponse(rows, total, page, limit));
+});
+
+/** Direct admin bulk override — unlike requestCorrection (an employee's own
+ * request, subject to a per-cycle limit and the dual-approval queue once a
+ * period is finalized), this is an admin-initiated action on potentially
+ * many employees at once: no approval queue, no request-count limit,
+ * applies immediately regardless of period status. Mirrors a standard
+ * "bulk attendance adjustment" tool — e.g. marking a whole department
+ * ON_LEAVE/PRESENT for a day, or fixing a batch of MISSING_PUNCH rows from
+ * a device outage, in one action instead of one employee at a time.
+ *
+ * Two independent modes, usable together:
+ * - check_in/check_out given -> real MANUAL_CORRECTION punch events,
+ *   re-derived through the normal rule engine (same math as a single
+ *   correction) so the resulting status isn't just asserted, it's computed.
+ * - status given (no punch times) -> sets the status directly, for the
+ *   many real cases with no real punches to assert (ON_LEAVE, a worked
+ *   holiday, etc.) where there's nothing for the rule engine to derive from. */
+exports.bulkAdjust = asyncHandler(async (req, res) => {
+  const orgId = req.user.organizationId;
+  const {
+    employee_ids: employeeIds, date: dateStr, status, check_in: checkInStr, check_out: checkOutStr, reason,
+  } = req.body;
+  if (!reason || reason.trim().length < 5) return sendError(res, 'reason must be at least 5 characters.', 422);
+  if (!Array.isArray(employeeIds) || !employeeIds.length) return sendError(res, 'employee_ids must be a non-empty array.', 422);
+  if (!dateStr) return sendError(res, 'date is required.', 422);
+  if (!status && !checkInStr && !checkOutStr) return sendError(res, 'At least one of status, check_in, or check_out is required.', 422);
+  if (status && !ATTENDANCE_STATUSES.includes(status)) return sendError(res, `status must be one of: ${ATTENDANCE_STATUSES.join(', ')}.`, 422);
+
+  const targetDate = parseDateOnly(dateStr);
+  const period = await getOrCreatePeriodForDate(orgId, targetDate);
+  const io = req.app.get('io');
+
+  const employees = await Employee.find({ _id: { $in: employeeIds }, organizationId: orgId, deletedAt: null });
+  if (employees.length !== employeeIds.length) return sendError(res, 'One or more employee_ids were not found.', 422);
+
+  const updated = [];
+  const failed = [];
+  for (const employee of employees) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      let attendance = await Attendance.findOne({ organizationId: orgId, employeeId: employee._id, attendanceDate: targetDate });
+      const previousValue = attendance
+        ? { checkIn: attendance.checkIn, checkOut: attendance.checkOut, status: attendance.status }
+        : { checkIn: null, checkOut: null, status: null };
+
+      if (checkInStr || checkOutStr) {
+        if (checkInStr) {
+          // eslint-disable-next-line no-await-in-loop
+          await AttendanceEvent.create({
+            organizationId: orgId, deviceEmployeeRef: employee.employeeCode, employeeId: employee._id,
+            eventType: 'CHECK_IN', rawEvent: { manual: true, bulk: true, reason }, source: 'MANUAL_CORRECTION',
+            dedupeKey: `bulk:${employee._id}:${targetDate.toISOString()}:checkin:${new Date(checkInStr).toISOString()}`,
+            eventTimestamp: new Date(checkInStr),
+          });
+        }
+        if (checkOutStr) {
+          // eslint-disable-next-line no-await-in-loop
+          await AttendanceEvent.create({
+            organizationId: orgId, deviceEmployeeRef: employee.employeeCode, employeeId: employee._id,
+            eventType: 'CHECK_OUT', rawEvent: { manual: true, bulk: true, reason }, source: 'MANUAL_CORRECTION',
+            dedupeKey: `bulk:${employee._id}:${targetDate.toISOString()}:checkout:${new Date(checkOutStr).toISOString()}`,
+            eventTimestamp: new Date(checkOutStr),
+          });
+        }
+        // eslint-disable-next-line no-await-in-loop
+        attendance = await processor.process(orgId, employee._id, targetDate, { io });
+      } else {
+        // eslint-disable-next-line no-await-in-loop
+        attendance = await Attendance.findOneAndUpdate(
+          { organizationId: orgId, employeeId: employee._id, attendanceDate: targetDate },
+          {
+            $set: { status },
+            $setOnInsert: {
+              organizationId: orgId, employeeId: employee._id, attendanceDate: targetDate,
+              attendancePeriodId: period._id, isCorrected: false, correctionHistory: [],
+            },
+          },
+          { upsert: true, new: true, setDefaultsOnInsert: true },
+        );
+      }
+
+      attendance.isCorrected = true;
+      attendance.correctionHistory.push({
+        actorUserId: req.user._id, requestedBy: req.user._id, reason, previousValue,
+        newValue: { checkIn: attendance.checkIn, checkOut: attendance.checkOut, status: attendance.status },
+      });
+      // eslint-disable-next-line no-await-in-loop
+      await attendance.save();
+
+      // eslint-disable-next-line no-await-in-loop
+      await recordAuditEvent({
+        organizationId: orgId, actorUserId: req.user._id, action: 'attendance.bulk_adjust',
+        entityType: 'Attendance', entityId: attendance._id, reason, previousValue,
+        newValue: { checkIn: attendance.checkIn, checkOut: attendance.checkOut, status: attendance.status },
+      });
+
+      updated.push({ employeeId: employee._id, employeeCode: employee.employeeCode, status: attendance.status });
+    } catch (err) {
+      failed.push({ employeeId: employee._id, employeeCode: employee.employeeCode, reason: err.message });
+    }
+  }
+
+  sendSuccess(res, { updated, failed }, `Adjusted attendance for ${updated.length} employee(s)${failed.length ? `, ${failed.length} failed` : ''}.`);
 });

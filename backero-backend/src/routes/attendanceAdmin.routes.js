@@ -56,6 +56,8 @@ router.post(
   adminCtrl.importSheet,
 );
 
+router.post('/bulk-adjust', requireAttendancePermission(P.ATTENDANCE_CORRECT), boardCtrl.bulkAdjust);
+
 // Generic params last — see header comment on ordering.
 router.get('/:employeeId', requireAttendancePermission(P.ATTENDANCE_READ), boardCtrl.getEmployeeHistory);
 router.post('/:attendanceId/correct', requireAttendancePermission(P.ATTENDANCE_CORRECT), boardCtrl.requestCorrection);

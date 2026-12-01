@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarDays, Search, TriangleAlert, Settings as SettingsIcon, X, Clock, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
-import { Button, Card, Col, DatePicker, Drawer, Empty, Input, Row, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
+import { Button, Card, Col, DatePicker, Drawer, Empty, Input, Modal, Row, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { usePermissions } from '../../store/usePermissions';
 import HolidaysCard from '../../components/attendance/HolidaysCard';
@@ -386,6 +386,9 @@ function TodayBoard({ hasPermission }) {
   const [filterDept, setFilterDept] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [selected, setSelected] = useState(null);
+  const [selectedRowKeys, setSelectedRowKeys] = useState([]);
+  const [bulkAdjustRows, setBulkAdjustRows] = useState(null);
+  const canCorrect = hasPermission('attendance:correct');
 
   const { data: deptsData } = useQuery({ queryKey: ['departments'], queryFn: () => api.get('/departments').then((r) => r.data) });
   const departments = deptsData?.departments || [];
@@ -408,6 +411,8 @@ function TodayBoard({ hasPermission }) {
     { title: '', dataIndex: 'isCorrected', key: 'isCorrected', width: 40, render: (v) => v ? <Tag color="blue" style={{ fontSize: 10 }}>Corr.</Tag> : null },
   ];
 
+  const selectedRows = rows.filter((r) => selectedRowKeys.includes(r.employeeId));
+
   return (
     <div style={{ maxWidth: 1500, margin: '0 auto' }}>
       <Space style={{ marginBottom: 16, width: '100%' }} wrap>
@@ -415,12 +420,16 @@ function TodayBoard({ hasPermission }) {
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or code..." prefix={<Search size={14} color="#9ca3af" />} style={{ width: 240 }} />
         <Select value={filterDept || undefined} onChange={(v) => setFilterDept(v || '')} allowClear style={{ width: 200 }} placeholder="All Departments" options={departments.map((d) => ({ label: d.name, value: d._id }))} />
         <Select value={filterStatus || undefined} onChange={(v) => setFilterStatus(v || '')} allowClear style={{ width: 160 }} placeholder="All Status" options={Object.keys(STATUS_COLOR).map((s) => ({ label: s, value: s }))} />
+        {canCorrect && selectedRowKeys.length > 0 && (
+          <Button type="primary" onClick={() => setBulkAdjustRows(selectedRows)}>Bulk Adjust ({selectedRowKeys.length})</Button>
+        )}
       </Space>
 
       <Card styles={{ body: { padding: 0 } }}>
         <Table
           rowKey="employeeId" columns={columns} dataSource={rows} loading={isLoading} pagination={false} scroll={{ x: 760 }}
           onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: 'pointer' } })}
+          rowSelection={canCorrect ? { selectedRowKeys, onChange: setSelectedRowKeys } : undefined}
           locale={{ emptyText: <Empty description="No employees found" /> }}
         />
       </Card>
@@ -431,7 +440,98 @@ function TodayBoard({ hasPermission }) {
           open={!!selected} onClose={() => setSelected(null)} hasPermission={hasPermission}
         />
       )}
+      {bulkAdjustRows && (
+        <BulkAdjustDrawer
+          employees={bulkAdjustRows} date={date}
+          onClose={() => { setBulkAdjustRows(null); setSelectedRowKeys([]); }}
+        />
+      )}
     </div>
+  );
+}
+
+// ── Bulk Attendance Adjustments ──────────────────────────────────────────────
+const ADJUSTABLE_STATUSES = Object.keys(STATUS_COLOR);
+
+function BulkAdjustDrawer({ employees, date, onClose }) {
+  const qc = useQueryClient();
+  const [status, setStatus] = useState(undefined);
+  const [checkIn, setCheckIn] = useState('');
+  const [checkOut, setCheckOut] = useState('');
+  const [reason, setReason] = useState('');
+
+  const mutation = useMutation({
+    mutationFn: () => api.post('/attendance/bulk-adjust', {
+      employee_ids: employees.map((e) => e.employeeId),
+      date: date.format('YYYY-MM-DD'),
+      status: status || undefined,
+      check_in: checkIn ? `${date.format('YYYY-MM-DD')}T${checkIn}:00` : undefined,
+      check_out: checkOut ? `${date.format('YYYY-MM-DD')}T${checkOut}:00` : undefined,
+      reason,
+    }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['attendance-today'] });
+      const { updated, failed } = res.data;
+      toast.success(`Adjusted ${updated?.length || 0} employee(s)${failed?.length ? `, ${failed.length} failed` : ''}`);
+      if (failed?.length) {
+        Modal.warning({
+          title: 'Some employees could not be adjusted',
+          content: <ul style={{ paddingLeft: 18 }}>{failed.map((f) => <li key={f.employeeId}>{f.employeeCode}: {f.reason}</li>)}</ul>,
+        });
+      }
+      onClose();
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Bulk adjustment failed'),
+  });
+
+  const canSubmit = (status || checkIn || checkOut) && reason.trim().length >= 5;
+
+  return (
+    <Drawer
+      open={!!employees} onClose={onClose} width={420} closeIcon={<X size={18} />}
+      title={`Bulk Adjust — ${employees?.length || 0} employee(s), ${date.format('DD MMM YYYY')}`}
+      footer={
+        <Space style={{ width: '100%' }}>
+          <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
+          <Button type="primary" style={{ flex: 1 }} loading={mutation.isPending} disabled={!canSubmit} onClick={() => mutation.mutate()}>Apply</Button>
+        </Space>
+      }
+    >
+      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <div style={{ maxHeight: 140, overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: 6, padding: 8 }}>
+          {employees?.map((e) => (
+            <Tag key={e.employeeId} style={{ marginBottom: 4 }}>{e.fullName} ({e.employeeCode})</Tag>
+          ))}
+        </div>
+        <div>
+          <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Set Status (optional)</Text>
+          <Select
+            value={status} onChange={setStatus} allowClear style={{ width: '100%' }} placeholder="Leave status as-is"
+            options={ADJUSTABLE_STATUSES.map((s) => ({ label: s, value: s }))}
+          />
+          <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>
+            Applied directly, e.g. marking everyone ON_LEAVE for a day with no real punches.
+          </Text>
+        </div>
+        <Row gutter={12}>
+          <Col span={12}>
+            <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Check-in (optional)</Text>
+            <Input type="time" value={checkIn} onChange={(e) => setCheckIn(e.target.value)} />
+          </Col>
+          <Col span={12}>
+            <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Check-out (optional)</Text>
+            <Input type="time" value={checkOut} onChange={(e) => setCheckOut(e.target.value)} />
+          </Col>
+        </Row>
+        <Text type="secondary" style={{ fontSize: 11, marginTop: -8 }}>
+          Setting times re-derives status through the normal rule engine instead of asserting it directly.
+        </Text>
+        <div>
+          <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Reason (min 5 characters) *</Text>
+          <TextArea rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </div>
+      </Space>
+    </Drawer>
   );
 }
 
