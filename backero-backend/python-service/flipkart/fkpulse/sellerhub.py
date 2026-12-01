@@ -58,6 +58,8 @@ def _num(s: str | None) -> float | None:
         mult, t = 1000.0, t[:-1]
     elif t[-1:] in "mM":
         mult, t = 1_000_000.0, t[:-1]
+    elif t[-1:] in "lL":
+        mult, t = 100_000.0, t[:-1]
     try:
         return float(t) * mult
     except ValueError:
@@ -69,6 +71,11 @@ def _need(pattern: str, text: str, what: str, flags: int = 0) -> re.Match:
     if not m:
         raise LayoutChanged(f"could not find {what}")
     return m
+
+
+def _optional(pattern: str, text: str, _what: str, flags: int = 0) -> re.Match | None:
+    """Match an optional labelled card while keeping `_need`'s call shape."""
+    return re.search(pattern, text, flags)
 
 
 # --------------------------------------------------------------------------- parsers
@@ -97,17 +104,23 @@ def parse_home(text: str) -> dict:
 def parse_business_health(text: str) -> dict:
     """Growth → Business Health: the numbers Flipkart judges a seller on."""
     t = _flat(text)
-    m7 = _need(r"Impressions ([\d.,K]+) ([\d.,K]+) From previous 7 days Conversion Rate ([\d.]+)% ([\d.]+)% From previous 7 days "
+    # Performance KPIs moved out of Business Health in the current Seller Hub
+    # layout.  Capture them when the older card is present, but do not throw
+    # away the still-available health metrics when it is not.
+    m7 = _optional(r"Impressions ([\d.,K]+) ([\d.,K]+) From previous 7 days Conversion Rate ([\d.]+)%? ([\d.]+)%? From previous 7 days "
                r"Gross Units & Sales (\d+) \(₹([\d.,K]+)\) (\d+) Units", t, "the 7-day performance block")
     rc = _need(r"Buyer Returns ([\d.]+)% Pre Dispatch Cancellations ([\d.]+)% Logistics Returns \(RTO\) ([\d.]+)%", t, "returns & cancellations")
     sq = _need(r"Seller Cancellations ([\d.]+)% DBD Breach ([\d.]+)%", t, "service quality")
     out = {
-        "impressions_7d": _num(m7.group(1)), "impressions_prev_7d": _num(m7.group(2)),
-        "conversion_7d_pct": float(m7.group(3)), "conversion_prev_7d_pct": float(m7.group(4)),
-        "units_7d": _num(m7.group(5)), "sales_7d": _num(m7.group(6)), "units_prev_7d": _num(m7.group(7)),
         "buyer_returns_pct": float(rc.group(1)), "pre_dispatch_cancel_pct": float(rc.group(2)), "rto_pct": float(rc.group(3)),
         "seller_cancel_pct": float(sq.group(1)), "dbd_breach_pct": float(sq.group(2)),
     }
+    if m7:
+        out.update({
+            "impressions_7d": _num(m7.group(1)), "impressions_prev_7d": _num(m7.group(2)),
+            "conversion_7d_pct": float(m7.group(3)), "conversion_prev_7d_pct": float(m7.group(4)),
+            "units_7d": _num(m7.group(5)), "sales_7d": _num(m7.group(6)), "units_prev_7d": _num(m7.group(7)),
+        })
     q = re.search(r"Listings scored Average or Bad (\d+)/(\d+)", t)
     if q:
         out.update(low_quality_listings=float(q.group(1)), listings_scored=float(q.group(2)))
@@ -130,7 +143,11 @@ def parse_business_health(text: str) -> dict:
 def parse_traffic(text: str) -> tuple[dict, list[dict]]:
     """Growth → Traffic Report: 30-day impressions/conversion vs the previous 30, and the listings losing the most."""
     t = _flat(text)
-    m = _need(r"Impressions ([\d.,K]+) ([\d.,K]+) From previous 30 days Conversion Rate ([\d.]+)% ([\d.]+) From previous 30 days "
+    # Currency glyph encoding is not stable across the SPA's rendered text.
+    # Read the labelled structure first and only use the historical strict
+    # pattern as a fallback for old captures.
+    m = re.search(r"Impressions ([\d.,KLM]+) ([\d.,KLM]+) From previous 30 days Conversion Rate ([\d.]+)%? ([\d.]+)%? From previous 30 days Gross Units & Sales (\d+)\D+([\d.,KLM]+)\D+?(\d+) Units", t)
+    if m is None: m = _need(r"Impressions ([\d.,K]+) ([\d.,K]+) From previous 30 days Conversion Rate ([\d.]+)%? ([\d.]+)%? From previous 30 days "
               r"Gross Units & Sales (\d+) \(₹([\d.,K]+)\) (\d+) Units", t, "the 30-day traffic block")
     out = {
         "impressions_30d": _num(m.group(1)), "impressions_prev_30d": _num(m.group(2)),
@@ -140,6 +157,11 @@ def parse_traffic(text: str) -> tuple[dict, list[dict]]:
     src = re.search(r"Search Results \(([\d.,K]+)\)", t)
     if src:
         out["impressions_from_search"] = _num(src.group(1))
+    # Newer Seller Hub layouts put clicks in the Conversion Funnel rather than
+    # beside the headline performance card.
+    funnel = re.search(r"Conversion Funnel [\d.,KLM]+ Impressions ([\d.,KLM]+) Clicks", t)
+    if funnel:
+        out["clicks_30d"] = _num(funnel.group(1))
     # "Impressions dropped by 67%" only appears when there is a drop
     d = re.search(r"Impressions (dropped|grew|increased) by (\d+)%", t)
     if d:
@@ -603,7 +625,15 @@ def _read_areas(ctx, conn: sqlite3.Connection, now: str, pause_ms: int, results:
         return page.inner_text("body")
 
     def business_health():
-        store_metrics(conn, "business_health", parse_business_health(growth_tab("Business Health", "Returns & Cancellations")), now)
+        text = growth_tab("Business Health", "Returns & Cancellations")
+        try:
+            metrics = parse_business_health(text)
+        except LayoutChanged:
+            # Retain the actual visible page text so a UI wording change can be
+            # corrected from evidence rather than guessed or reported as zero.
+            _save_text("business-health-page", text)
+            raise
+        store_metrics(conn, "business_health", metrics, now)
 
     def traffic():
         # "Sources of Impressions" only renders once the 30-day period is selected (confirmed live 2026-09-27) - it
