@@ -479,7 +479,14 @@ function capture() {
     parsed.metrics = { ...dashboardMetrics, ...parsed.metrics };
     const dailySalesTraffic = collectSalesTrafficReport(capturedAt);
     const asinPerformance = collectAsinPerformance(capturedAt);
-    if (!parsed.listings.length && !Object.keys(parsed.metrics.listing_status).length && !dailySalesTraffic.length) {
+    const hasDashboardMetrics = Object.values(parsed.metrics)
+      .some((group) => group && typeof group === 'object' && Object.keys(group).length > 0);
+    // Product Performance and Sales & Traffic can be unavailable for a
+    // selected marketplace/date range while the authenticated dashboard is
+    // still reporting real seller figures. Do not turn that valid capture
+    // into a false "login needed" state.
+    if (!parsed.listings.length && !Object.keys(parsed.metrics.listing_status).length
+      && !dailySalesTraffic.length && !hasDashboardMetrics) {
       throw new Error('Seller Central returned no visible product or Business Reports data');
     }
     return {
@@ -503,7 +510,7 @@ function capture() {
   } catch (error) {
     // Keep operational detail in the local process log; the mirror only gets a
     // generic state so browser/session internals never reach the web app.
-    console.error(`amazon browser capture failed: ${error.message}`);
+    console.error(`amazon browser capture failed: ${error.stack || error.message}`);
     return {
       source: 'seller_central_browser', mode: 'browser', lastScrapedAt: null,
       status: { state: 'needs_you', detail: `Amazon Seller Central login needs attention: ${error.name}.`, at: capturedAt },
