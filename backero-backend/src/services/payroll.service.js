@@ -117,13 +117,15 @@ async function setPayrollConfig(organizationId, actorUserId, employeeId, basicMo
   return employee;
 }
 
-async function generateRecords(organizationId, actorUserId, periodId) {
+async function generateRecords(organizationId, actorUserId, periodId, payrollGroupId) {
   const period = await getPeriodOr404(organizationId, periodId);
   if (period.status === 'FINALIZED') {
     throw fail(409, 'This payroll period is finalized — records are immutable except via correction.');
   }
 
-  const employees = await Employee.find({ organizationId, deletedAt: null });
+  const employeeFilter = { organizationId, deletedAt: null };
+  if (payrollGroupId) employeeFilter.payrollGroupId = payrollGroupId;
+  const employees = await Employee.find(employeeFilter);
   const existingRecords = await PayrollRecord.find({ organizationId, payrollPeriodId: period._id });
   const existingByEmployee = new Map(existingRecords.map((r) => [String(r.employeeId), r]));
 

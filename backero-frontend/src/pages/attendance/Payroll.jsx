@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Landmark, X, Play, Lock, LockOpen, Upload, FileDown } from 'lucide-react';
+import { Plus, Landmark, X, Play, Lock, LockOpen, Upload, FileDown, Users, Pencil, Trash2 } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Alert, Button, Card, Col, Drawer, Empty, Input, Modal, Row, Select, Space, Table, Tag, Typography } from 'antd';
@@ -372,6 +372,180 @@ function ImportAttendanceModal({ open, onClose }) {
   );
 }
 
+function PayrollGroupForm({ group, onDone }) {
+  const qc = useQueryClient();
+  const [name, setName] = useState('');
+  const [startDay, setStartDay] = useState('21');
+  const [endDay, setEndDay] = useState('20');
+  const [description, setDescription] = useState('');
+
+  useEffect(() => {
+    setName(group?.name || '');
+    setStartDay(String(group?.payrollStartDay ?? 21));
+    setEndDay(String(group?.payrollEndDay ?? 20));
+    setDescription(group?.description || '');
+  }, [group]);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      const body = { name, payroll_start_day: Number(startDay), payroll_end_day: Number(endDay), description };
+      return group ? api.put(`/payroll/groups/${group._id}`, body) : api.post('/payroll/groups', body);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['payroll-groups'] });
+      toast.success(group ? 'Payroll group updated' : 'Payroll group created');
+      onDone();
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to save payroll group'),
+  });
+
+  return (
+    <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <div>
+        <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Group Name *</Text>
+        <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Field Contractors" />
+      </div>
+      <Row gutter={12}>
+        <Col span={12}>
+          <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Cycle Start Day</Text>
+          <Input type="number" min={1} max={28} value={startDay} onChange={(e) => setStartDay(e.target.value)} />
+        </Col>
+        <Col span={12}>
+          <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Cycle End Day</Text>
+          <Input type="number" min={1} max={31} value={endDay} onChange={(e) => setEndDay(e.target.value)} />
+        </Col>
+      </Row>
+      <div>
+        <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Description</Text>
+        <Input value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Optional" />
+      </div>
+      <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
+        <Button onClick={onDone}>Cancel</Button>
+        <Button type="primary" loading={mutation.isPending} disabled={!name.trim()} onClick={() => mutation.mutate()}>
+          {group ? 'Save' : 'Create'}
+        </Button>
+      </Space>
+    </Space>
+  );
+}
+
+function PayrollGroupsDrawer({ open, onClose }) {
+  const qc = useQueryClient();
+  const [editingGroup, setEditingGroup] = useState(null);
+  const [creating, setCreating] = useState(false);
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['payroll-groups'],
+    queryFn: () => api.get('/payroll/groups').then((r) => r.data),
+    enabled: open,
+  });
+  const groups = data?.groups || [];
+
+  const deleteMutation = useMutation({
+    mutationFn: (groupId) => api.delete(`/payroll/groups/${groupId}`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['payroll-groups'] }); toast.success('Payroll group deleted'); },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to delete payroll group'),
+  });
+
+  useEffect(() => { if (!open) { setEditingGroup(null); setCreating(false); } }, [open]);
+
+  const columns = [
+    { title: 'Name', dataIndex: 'name', key: 'name' },
+    { title: 'Cycle', key: 'cycle', render: (_, g) => `${g.payrollStartDay} → ${g.payrollEndDay}` },
+    { title: 'Description', dataIndex: 'description', key: 'description', render: (v) => v || <Text type="secondary">—</Text> },
+    {
+      title: 'Actions', key: 'actions', align: 'right',
+      render: (_, g) => (
+        <Space size={8}>
+          <Button size="small" icon={<Pencil size={12} />} onClick={() => setEditingGroup(g)} />
+          <Button size="small" danger icon={<Trash2 size={12} />} loading={deleteMutation.isPending} onClick={() => deleteMutation.mutate(g._id)} />
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <Drawer open={open} onClose={onClose} width={480} closeIcon={<X size={18} />} title="Payroll Groups">
+      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Text type="secondary" style={{ fontSize: 12 }}>
+          Group employees with a different payroll cycle (e.g. contractors paid 1st–31st instead of the
+          org default 21st–20th). Assign employees to a group from "Assign Payroll Group".
+        </Text>
+        {(creating || editingGroup) ? (
+          <Card size="small">
+            <PayrollGroupForm group={editingGroup} onDone={() => { setEditingGroup(null); setCreating(false); }} />
+          </Card>
+        ) : (
+          <Button icon={<Plus size={14} />} onClick={() => setCreating(true)}>New Payroll Group</Button>
+        )}
+        <Table rowKey="_id" columns={columns} dataSource={groups} loading={isLoading} pagination={false} size="small" locale={{ emptyText: <Empty description="No payroll groups yet" /> }} />
+      </Space>
+    </Drawer>
+  );
+}
+
+function AssignGroupDrawer({ open, onClose }) {
+  const qc = useQueryClient();
+  const [selectedRowKeys, setSelectedRowKeys] = useState([]);
+  const [targetGroup, setTargetGroup] = useState(undefined);
+
+  const { data: groupsData } = useQuery({
+    queryKey: ['payroll-groups'],
+    queryFn: () => api.get('/payroll/groups').then((r) => r.data),
+    enabled: open,
+  });
+  const groups = groupsData?.groups || [];
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['payroll-group-assignments'],
+    queryFn: () => api.get('/payroll/groups/assignments').then((r) => r.data),
+    enabled: open,
+  });
+  const employees = data?.employees || [];
+
+  const assignMutation = useMutation({
+    mutationFn: () => api.post('/payroll/groups/assign', { employee_ids: selectedRowKeys, group_id: targetGroup || null }),
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['payroll-group-assignments'] });
+      toast.success(`Assigned ${res.data.modified_count} employee(s)`);
+      setSelectedRowKeys([]);
+    },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to assign'),
+  });
+
+  useEffect(() => { if (!open) { setSelectedRowKeys([]); setTargetGroup(undefined); } }, [open]);
+
+  const columns = [
+    { title: 'Code', dataIndex: 'employeeCode', key: 'employeeCode', render: (v) => <Text style={{ fontFamily: 'monospace', fontSize: 12 }}>{v}</Text> },
+    { title: 'Employee', dataIndex: 'fullName', key: 'fullName' },
+    { title: 'Payroll Group', key: 'group', render: (_, e) => e.payrollGroupId?.name || <Text type="secondary">Org default</Text> },
+  ];
+
+  return (
+    <Drawer open={open} onClose={onClose} width={560} closeIcon={<X size={18} />} title="Assign Payroll Group">
+      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space style={{ width: '100%' }}>
+          <Select
+            style={{ flex: 1 }} placeholder="Assign selected to…" value={targetGroup} allowClear
+            onChange={setTargetGroup}
+            options={[{ label: 'Org default (unassign)', value: null }, ...groups.map((g) => ({ label: g.name, value: g._id }))]}
+          />
+          <Button
+            type="primary" disabled={!selectedRowKeys.length} loading={assignMutation.isPending}
+            onClick={() => assignMutation.mutate()}
+          >
+            Assign ({selectedRowKeys.length})
+          </Button>
+        </Space>
+        <Table
+          rowKey="_id" columns={columns} dataSource={employees} loading={isLoading} pagination={false} size="small"
+          rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
+        />
+      </Space>
+    </Drawer>
+  );
+}
+
 function PeriodRecords({ periodId, canManage, canFinalize }) {
   const qc = useQueryClient();
   const [correctingRecord, setCorrectingRecord] = useState(null);
@@ -451,6 +625,15 @@ export default function Payroll() {
   const [salaryOpen, setSalaryOpen] = useState(false);
   const [importingPeriodId, setImportingPeriodId] = useState(null);
   const [importingAttendance, setImportingAttendance] = useState(false);
+  const [groupsOpen, setGroupsOpen] = useState(false);
+  const [assignGroupOpen, setAssignGroupOpen] = useState(false);
+  const [generateGroupByPeriod, setGenerateGroupByPeriod] = useState({});
+
+  const { data: groupsData } = useQuery({
+    queryKey: ['payroll-groups'],
+    queryFn: () => api.get('/payroll/groups').then((r) => r.data),
+  });
+  const payrollGroups = groupsData?.groups || [];
 
   const { data, isLoading } = useQuery({
     queryKey: ['payroll-periods'],
@@ -465,7 +648,7 @@ export default function Payroll() {
   const employees = empData?.data || [];
 
   const generateMutation = useMutation({
-    mutationFn: (periodId) => api.post(`/payroll/periods/${periodId}/generate`),
+    mutationFn: (periodId) => api.post(`/payroll/periods/${periodId}/generate`, { payroll_group_id: generateGroupByPeriod[periodId] || null }),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['payroll-records'] });
       const { generated_count, skipped_employee_ids } = res.data;
@@ -502,6 +685,14 @@ export default function Payroll() {
       render: (_, p) => (
         <Space size={8}>
           <Button size="small" onClick={() => setExpandedId(expandedId === p._id ? null : p._id)}>{expandedId === p._id ? 'Hide Records' : 'View Records'}</Button>
+          {p.status !== 'FINALIZED' && payrollGroups.length > 0 && (
+            <Select
+              size="small" style={{ width: 140 }} placeholder="All groups" allowClear
+              value={generateGroupByPeriod[p._id]}
+              onChange={(v) => setGenerateGroupByPeriod((m) => ({ ...m, [p._id]: v }))}
+              options={payrollGroups.map((g) => ({ label: g.name, value: g._id }))}
+            />
+          )}
           {p.status !== 'FINALIZED' && (
             <Button size="small" icon={<Play size={12} />} loading={generateMutation.isPending} onClick={() => generateMutation.mutate(p._id)}>Generate</Button>
           )}
@@ -527,6 +718,8 @@ export default function Payroll() {
         <Space>
           <Button icon={<Upload size={14} />} onClick={() => setImportingAttendance(true)}>Import Attendance Sheet</Button>
           <Button onClick={() => setSalaryOpen(true)}>Set Employee Salary</Button>
+          <Button icon={<Users size={14} />} onClick={() => setGroupsOpen(true)}>Payroll Groups</Button>
+          <Button icon={<Users size={14} />} onClick={() => setAssignGroupOpen(true)}>Assign Payroll Group</Button>
           <Button type="primary" icon={<Plus size={14} />} onClick={() => setNewPeriodOpen(true)}>New Period</Button>
         </Space>
       </div>
@@ -559,6 +752,8 @@ export default function Payroll() {
       <SalaryDrawer open={salaryOpen} onClose={() => setSalaryOpen(false)} employees={employees} />
       <ImportSalaryModal periodId={importingPeriodId} onClose={() => setImportingPeriodId(null)} />
       <ImportAttendanceModal open={importingAttendance} onClose={() => setImportingAttendance(false)} />
+      <PayrollGroupsDrawer open={groupsOpen} onClose={() => setGroupsOpen(false)} />
+      <AssignGroupDrawer open={assignGroupOpen} onClose={() => setAssignGroupOpen(false)} />
     </div>
   );
 }

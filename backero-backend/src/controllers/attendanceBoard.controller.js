@@ -90,8 +90,9 @@ exports.requestCorrection = asyncHandler(async (req, res) => {
   const proposedCheckOut = checkOutStr ? new Date(checkOutStr) : attendance.checkOut;
 
   const policy = await AttendancePolicy.findOne({ organizationId: orgId });
-  const startDay = policy?.payrollStartDay ?? 21;
-  const endDay = policy?.payrollEndDay ?? 20;
+  const requestingEmployee = await Employee.findOne({ organizationId: orgId, userId: req.user._id }).populate('payrollGroupId');
+  const startDay = requestingEmployee?.payrollGroupId?.payrollStartDay ?? policy?.payrollStartDay ?? 21;
+  const endDay = requestingEmployee?.payrollGroupId?.payrollEndDay ?? policy?.payrollEndDay ?? 20;
   const now = new Date();
   const cycleStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (now.getUTCDate() < startDay ? 1 : 0), startDay));
   const cycleEnd = new Date(Date.UTC(cycleStart.getUTCFullYear(), cycleStart.getUTCMonth() + 1, endDay + 1));

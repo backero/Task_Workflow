@@ -32,7 +32,7 @@ exports.listPeriods = asyncHandler(async (req, res) => {
 
 exports.generateRecords = asyncHandler(async (req, res) => {
   const { generatedCount, skippedEmployeeIds } = await payrollService.generateRecords(
-    req.user.organizationId, req.user._id, req.params.periodId,
+    req.user.organizationId, req.user._id, req.params.periodId, req.body?.payroll_group_id || null,
   );
   sendSuccess(res, { generated_count: generatedCount, skipped_employee_ids: skippedEmployeeIds });
 });

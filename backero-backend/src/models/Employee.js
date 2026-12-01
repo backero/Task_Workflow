@@ -51,6 +51,10 @@ const employeeSchema = new mongoose.Schema({
   // to employeeCode so CSV import (which already relies on employeeCode)
   // keeps working unchanged for orgs that never set this.
   biometricDeviceId: { type: String, default: null, trim: true },
+  // Optional — null means "use AttendancePolicy's org-wide payroll cycle
+  // default" (see PayrollGroup.js's header comment for exactly where this
+  // is read).
+  payrollGroupId: { type: mongoose.Schema.Types.ObjectId, ref: 'PayrollGroup', default: null },
 
   // Part-time employees commonly work different hours than the org default
   // (e.g. a 10:00-14:00 shift vs the standard 09:00-18:00) — these three are

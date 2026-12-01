@@ -7,10 +7,18 @@ const { authenticate } = require('../middleware/auth.middleware');
 const { requireAttendancePermission } = require('../middleware/role.middleware');
 const { ATTENDANCE_PERMISSIONS } = require('../utils/attendanceConstants');
 const upload = require('../middleware/upload.middleware');
+const groupCtrl = require('../controllers/payrollGroup.controller');
 
 router.use(authenticate);
 
 const P = ATTENDANCE_PERMISSIONS;
+
+router.get('/groups', requireAttendancePermission(P.PAYROLL_READ), groupCtrl.list);
+router.post('/groups', requireAttendancePermission(P.PAYROLL_MANAGE_CONFIG), groupCtrl.create);
+router.put('/groups/:groupId', requireAttendancePermission(P.PAYROLL_MANAGE_CONFIG), groupCtrl.update);
+router.delete('/groups/:groupId', requireAttendancePermission(P.PAYROLL_MANAGE_CONFIG), groupCtrl.remove);
+router.post('/groups/assign', requireAttendancePermission(P.PAYROLL_MANAGE_CONFIG), groupCtrl.assign);
+router.get('/groups/assignments', requireAttendancePermission(P.PAYROLL_READ), groupCtrl.listAssignments);
 
 router.post('/periods', requireAttendancePermission(P.PAYROLL_MANAGE_CONFIG), ctrl.createPeriod);
 router.get('/periods', requireAttendancePermission(P.PAYROLL_READ), ctrl.listPeriods);
