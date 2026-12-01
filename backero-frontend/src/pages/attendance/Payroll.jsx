@@ -23,6 +23,33 @@ const { TextArea } = Input;
 
 const INR = (n) => `₹${Number(n || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const DAYS = (n) => (n == null ? <Text type="secondary">—</Text> : n);
+
+/** attendanceSummarySnapshot has two shapes depending on how the record was made:
+ * generated (presentDays/absentDays/halfDays) vs. imported from an HR Excel sheet
+ * (fullDays/halfDays/unpaidDays — no separate raw absent count exists there). */
+function attendanceSummaryOf(snapshot) {
+  if (!snapshot) return { present: null, absent: null, halfDays: null, holiday: null, paidLeave: null, lop: null };
+  if (snapshot.presentDays !== undefined) {
+    return {
+      present: snapshot.presentDays,
+      absent: snapshot.absentDays,
+      halfDays: snapshot.halfDays,
+      // weekOffDays/leaveDays only exist on snapshots generated after this fix — fall back
+      // to the combined paidLeaveDays (minus holiday) for snapshots saved before it.
+      holiday: snapshot.holidayDays ?? null,
+      paidLeave: snapshot.weekOffDays !== undefined
+        ? snapshot.weekOffDays + snapshot.leaveDays
+        : snapshot.paidLeaveDays,
+      lop: Math.round((snapshot.absentDays + snapshot.halfDays * 0.5) * 100) / 100,
+    };
+  }
+  return {
+    present: snapshot.fullDays, absent: null, halfDays: snapshot.halfDays,
+    holiday: null, paidLeave: snapshot.paidLeaveDays, lop: snapshot.unpaidDays,
+  };
+}
+
 function NewPeriodDrawer({ open, onClose }) {
   const qc = useQueryClient();
   const [form, setForm] = useState({ period_start: '', period_end: '' });
@@ -567,7 +594,15 @@ function PeriodRecords({ periodId, canManage, canFinalize }) {
   const columns = [
     { title: 'Code', dataIndex: 'employeeCode', key: 'employeeCode', render: (v) => <Text style={{ fontFamily: 'monospace', fontSize: 12 }}>{v}</Text> },
     { title: 'Employee', dataIndex: 'employeeFullName', key: 'employeeFullName' },
+    { title: 'Present', key: 'presentDays', align: 'center', render: (_, r) => DAYS(attendanceSummaryOf(r.attendanceSummarySnapshot).present) },
+    { title: 'Absent', key: 'absentDays', align: 'center', render: (_, r) => DAYS(attendanceSummaryOf(r.attendanceSummarySnapshot).absent) },
+    { title: 'Half Day', key: 'halfDays', align: 'center', render: (_, r) => DAYS(attendanceSummaryOf(r.attendanceSummarySnapshot).halfDays) },
+    { title: 'Holiday', key: 'holidayDays', align: 'center', render: (_, r) => DAYS(attendanceSummaryOf(r.attendanceSummarySnapshot).holiday) },
+    { title: 'Paid Leave', key: 'paidLeaveDays', align: 'center', render: (_, r) => DAYS(attendanceSummaryOf(r.attendanceSummarySnapshot).paidLeave) },
+    { title: 'LOP', key: 'lopDays', align: 'center', render: (_, r) => <Text strong>{DAYS(attendanceSummaryOf(r.attendanceSummarySnapshot).lop)}</Text> },
     { title: 'Basic Earnings', dataIndex: 'basicEarnings', key: 'basicEarnings', align: 'right', render: INR },
+    { title: 'PF', dataIndex: 'pf', key: 'pf', align: 'right', render: (v) => (v ? INR(v) : <Text type="secondary">—</Text>) },
+    { title: 'ESI', dataIndex: 'esic', key: 'esic', align: 'right', render: (v) => (v ? INR(v) : <Text type="secondary">—</Text>) },
     { title: 'Deductions', dataIndex: 'deductions', key: 'deductions', align: 'right', render: INR },
     { title: 'Net Salary', dataIndex: 'netSalary', key: 'netSalary', align: 'right', render: (v) => <Text strong>{INR(v)}</Text> },
     { title: 'Status', dataIndex: 'isFinalized', key: 'isFinalized', align: 'center', render: (v) => <Tag color={v ? 'green' : 'default'}>{v ? 'Finalized' : 'Draft'}</Tag> },
@@ -609,7 +644,7 @@ function PeriodRecords({ periodId, canManage, canFinalize }) {
   return (
     <>
       <Card size="small" styles={{ body: { padding: 0 } }} style={{ marginTop: 8 }}>
-        <Table rowKey="_id" columns={columns} dataSource={records} loading={isLoading} pagination={false} locale={{ emptyText: <Empty description="No records generated yet" /> }} />
+        <Table rowKey="_id" columns={columns} dataSource={records} loading={isLoading} pagination={false} scroll={{ x: 'max-content' }} locale={{ emptyText: <Empty description="No records generated yet" /> }} />
       </Card>
       {canManage && <CorrectionDrawer record={correctingRecord} onClose={() => setCorrectingRecord(null)} />}
       {canManage && <RejectCorrectionModal target={rejectingCorrection} onClose={() => setRejectingCorrection(null)} />}

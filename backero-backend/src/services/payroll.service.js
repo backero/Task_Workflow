@@ -21,6 +21,22 @@ function round2(n) {
   return Math.round(n * 100) / 100;
 }
 
+// Flat statutory rates, no wage-ceiling logic — an admin only flags an employee as
+// pfApplicable/esiApplicable when they already know it applies to that person's
+// wage slab/contract (see Employee.js's field comments), so this module doesn't
+// need to re-derive eligibility itself.
+const PF_RATE = 0.12; // 12% of basic earnings
+const ESI_RATE = 0.0075; // 0.75% of gross earnings (employee contribution)
+
+/** Gross = basic + every earnings-side line item already on the record (DA/HRA/
+ * bonus/LTA/special allowance/telephone reimbursement) — same set computeNetSalary
+ * sums on the earnings side, so ESI stays consistent with whatever Edit Line Items
+ * has already added, not just the bare basic. */
+function grossEarningsOf(basicEarnings, record) {
+  return basicEarnings + (record?.dearnessAllowance || 0) + (record?.houseRentAllowance || 0)
+    + (record?.bonus || 0) + (record?.lta || 0) + (record?.specialAllowance || 0) + (record?.telephoneReimbursement || 0);
+}
+
 async function advanceDeductionsFor(organizationId, employeeId) {
   const advances = await EmployeeAdvance.find({ organizationId, employeeId, status: 'APPROVED', remainingBalance: { $gt: 0 } }).select('monthlyInstallment remainingBalance');
   return advances.map((advance) => ({
@@ -156,6 +172,8 @@ async function generateRecords(organizationId, actorUserId, periodId, payrollGro
       existing.loanAdvance = loanAdvance;
       existing.advanceDeductions = advanceDeductions;
       existing.attendanceSummarySnapshot = summary;
+      if (employee.pfApplicable) existing.pf = round2(basicEarnings * PF_RATE);
+      if (employee.esiApplicable) existing.esic = round2(grossEarningsOf(basicEarnings, existing) * ESI_RATE);
       // Recomputed from every line item, not just earnings.netSalary — preserves whatever
       // manual DA/HRA/bonus/LTA/special-allowance/PF/ESIC/tax entries an admin already made
       // on this record rather than silently wiping their contribution to net pay.
@@ -163,7 +181,9 @@ async function generateRecords(organizationId, actorUserId, periodId, payrollGro
       // eslint-disable-next-line no-await-in-loop
       await existing.save();
     } else {
-      const netSalary = computeNetSalary({ basicEarnings, deductions, loanAdvance }).netSalary;
+      const pf = employee.pfApplicable ? round2(basicEarnings * PF_RATE) : 0;
+      const esic = employee.esiApplicable ? round2(grossEarningsOf(basicEarnings, null) * ESI_RATE) : 0;
+      const netSalary = computeNetSalary({ basicEarnings, deductions, loanAdvance, pf, esic }).netSalary;
       // eslint-disable-next-line no-await-in-loop
       await PayrollRecord.create({
         organizationId,
@@ -174,6 +194,8 @@ async function generateRecords(organizationId, actorUserId, periodId, payrollGro
         netSalary,
         loanAdvance,
         advanceDeductions,
+        pf,
+        esic,
         attendanceSummarySnapshot: summary,
         createdAt: new Date(),
       });

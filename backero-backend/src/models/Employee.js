@@ -55,6 +55,13 @@ const employeeSchema = new mongoose.Schema({
   // default" (see PayrollGroup.js's header comment for exactly where this
   // is read).
   payrollGroupId: { type: mongoose.Schema.Types.ObjectId, ref: 'PayrollGroup', default: null },
+  // Statutory deduction eligibility — when true, payroll.service.js#generateRecords
+  // auto-computes that record's pf/esic line item (PF: 12% of basic; ESI: 0.75% of
+  // gross) instead of leaving it for manual entry via Edit Line Items. Per-employee
+  // because eligibility depends on wage slabs/contracts the admin already knows,
+  // not something this foundation-scope payroll module tries to infer itself.
+  pfApplicable: { type: Boolean, default: false },
+  esiApplicable: { type: Boolean, default: false },
 
   // Part-time employees commonly work different hours than the org default
   // (e.g. a 10:00-14:00 shift vs the standard 09:00-18:00) — these three are

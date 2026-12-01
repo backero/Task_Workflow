@@ -7,7 +7,7 @@ import { useForm, Controller } from 'react-hook-form';
 import { User as UserIcon } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
-import { Avatar, Button, Col, Drawer, Input, Row, Select, Space, Typography } from 'antd';
+import { Avatar, Button, Checkbox, Col, Drawer, Input, Row, Select, Space, Typography } from 'antd';
 
 const { Text } = Typography;
 
@@ -31,6 +31,7 @@ const DEFAULT_FORM_VALUES = {
   employment_type: 'FULL_TIME', shift_start_time: '', shift_end_time: '', half_day_min_hours: '',
   bank_name: '', bank_ifsc: '', bank_account_number: '', bank_branch: '', bank_account_type: '',
   pay_type: 'ATTENDANCE_BASED', pan: '', location: '', biometric_device_id: '',
+  pf_applicable: false, esi_applicable: false,
 };
 
 // Best-effort match of a User's free-text department against the relational
@@ -115,6 +116,7 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
             bank_account_type: editEmployee.bankAccountType || '',
             pay_type: editEmployee.payType || 'ATTENDANCE_BASED', pan: editEmployee.pan || '', location: editEmployee.location || '',
             biometric_device_id: editEmployee.biometricDeviceId || '',
+            pf_applicable: !!editEmployee.pfApplicable, esi_applicable: !!editEmployee.esiApplicable,
           }
         : DEFAULT_FORM_VALUES
       );
@@ -139,6 +141,7 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
         bank_account_type: data.bank_account_type,
         pay_type: data.pay_type, pan: data.pan, location: data.location,
         biometric_device_id: data.biometric_device_id,
+        pf_applicable: data.pf_applicable, esi_applicable: data.esi_applicable,
       };
       if (isEdit) return api.patch(`/employees/${editEmployee._id}`, payload);
       return api.post('/employees', { ...payload, employee_code: data.employee_code, date_of_joining: data.date_of_joining });
@@ -350,6 +353,23 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
               <Controller name="location" control={control} render={({ field }) => <Input {...field} placeholder="Chennai" />} />
             </Col>
           </Row>
+
+          <div>
+            <Text strong style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>Statutory Deductions</Text>
+            <Space size={20}>
+              <Controller
+                name="pf_applicable" control={control}
+                render={({ field }) => <Checkbox checked={field.value} onChange={(e) => field.onChange(e.target.checked)}>PF Applicable</Checkbox>}
+              />
+              <Controller
+                name="esi_applicable" control={control}
+                render={({ field }) => <Checkbox checked={field.value} onChange={(e) => field.onChange(e.target.checked)}>ESI Applicable</Checkbox>}
+              />
+            </Space>
+            <Text type="secondary" style={{ fontSize: 11, display: 'block', marginTop: 4 }}>
+              When checked, PF (12% of basic) and/or ESI (0.75% of gross) are auto-calculated every time payroll is generated for this employee.
+            </Text>
+          </div>
 
           <div>
             <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Biometric Device ID</Text>
