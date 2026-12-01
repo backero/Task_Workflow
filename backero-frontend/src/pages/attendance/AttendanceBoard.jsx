@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CalendarCheck, CalendarDays, Search, TriangleAlert, Settings as SettingsIcon, X, Clock, ShieldCheck } from 'lucide-react';
+import { CalendarCheck, CalendarDays, Search, TriangleAlert, Settings as SettingsIcon, X, Clock, ShieldCheck, FileDown } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { Button, Card, Col, DatePicker, Drawer, Empty, Input, Modal, Row, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
@@ -535,6 +535,123 @@ function BulkAdjustDrawer({ employees, date, onClose }) {
   );
 }
 
+// ── Reports tab ───────────────────────────────────────────────────────────────
+function toCsv(rows, columns) {
+  const esc = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+  const header = columns.map((c) => esc(c.label)).join(',');
+  const lines = rows.map((row) => columns.map((c) => esc(c.render ? c.render(row) : row[c.key])).join(','));
+  return [header, ...lines].join('\n');
+}
+
+function downloadCsv(filename, csvString) {
+  const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+const REPORT_TYPES = [
+  { value: 'muster', label: 'Muster Report (month grid)' },
+  { value: 'daily-punch', label: 'Daily Punch Report' },
+  { value: 'working-hours', label: 'Working Hours Report' },
+  { value: 'leave-taken', label: 'Leave Taken Report' },
+];
+
+function ReportsTab() {
+  const [reportType, setReportType] = useState('muster');
+  const [month, setMonth] = useState(dayjs());
+  const [range, setRange] = useState([dayjs().startOf('month'), dayjs()]);
+  const { data: deptsData } = useQuery({ queryKey: ['departments'], queryFn: () => api.get('/departments').then((r) => r.data) });
+  const departments = deptsData?.departments || [];
+  const [filterDept, setFilterDept] = useState('');
+
+  const params = reportType === 'muster'
+    ? { month: month.format('YYYY-MM'), department_id: filterDept || undefined }
+    : { date_from: range[0].format('YYYY-MM-DD'), date_to: range[1].format('YYYY-MM-DD'), department_id: filterDept || undefined };
+
+  const { data, isLoading } = useQuery({
+    queryKey: ['attendance-report', reportType, params],
+    queryFn: () => api.get(`/attendance/reports/${reportType}`, { params }).then((r) => r.data),
+  });
+
+  const musterReport = reportType === 'muster' ? data : null;
+  const flatRows = reportType !== 'muster' ? (data?.rows || []) : [];
+
+  const flatColumnsByType = {
+    'daily-punch': [
+      { key: 'employeeCode', label: 'Code' }, { key: 'fullName', label: 'Name' }, { key: 'departmentName', label: 'Department' },
+      { key: 'date', label: 'Date', render: (r) => dayjs(r.date).format('DD MMM YYYY') },
+      { key: 'checkIn', label: 'Check-in', render: (r) => fmtTime(r.checkIn) }, { key: 'checkOut', label: 'Check-out', render: (r) => fmtTime(r.checkOut) },
+      { key: 'status', label: 'Status' },
+    ],
+    'working-hours': [
+      { key: 'employeeCode', label: 'Code' }, { key: 'fullName', label: 'Name' }, { key: 'departmentName', label: 'Department' },
+      { key: 'workedHours', label: 'Worked Hours' }, { key: 'presentDays', label: 'Present Days' },
+      { key: 'absentDays', label: 'Absent Days' }, { key: 'halfDays', label: 'Half Days' }, { key: 'lateDays', label: 'Late Days' }, { key: 'lopDays', label: 'LOP Days' },
+    ],
+    'leave-taken': [
+      { key: 'employeeCode', label: 'Code' }, { key: 'fullName', label: 'Name' }, { key: 'departmentName', label: 'Department' },
+      { key: 'leaveType', label: 'Leave Type' },
+      { key: 'startDate', label: 'Start', render: (r) => dayjs(r.startDate).format('DD MMM YYYY') },
+      { key: 'endDate', label: 'End', render: (r) => dayjs(r.endDate).format('DD MMM YYYY') },
+      { key: 'workingDays', label: 'Days' },
+    ],
+  };
+
+  const handleExport = () => {
+    if (reportType === 'muster' && musterReport) {
+      const columns = [
+        { key: 'employeeCode', label: 'Code' }, { key: 'fullName', label: 'Name' }, { key: 'departmentName', label: 'Department' },
+        ...musterReport.days.map((d) => ({ key: `d${d}`, label: String(d), render: (r) => r.days[d] })),
+      ];
+      downloadCsv(`muster-${month.format('YYYY-MM')}.csv`, toCsv(musterReport.employees, columns));
+    } else if (flatColumnsByType[reportType]) {
+      downloadCsv(`${reportType}-report.csv`, toCsv(flatRows, flatColumnsByType[reportType]));
+    }
+  };
+
+  const musterColumns = musterReport ? [
+    { title: 'Code', dataIndex: 'employeeCode', key: 'employeeCode', fixed: 'left', width: 90 },
+    { title: 'Name', dataIndex: 'fullName', key: 'fullName', fixed: 'left', width: 150 },
+    ...musterReport.days.map((d) => ({ title: String(d), key: `d${d}`, width: 44, align: 'center', render: (_, r) => r.days[d] })),
+  ] : [];
+
+  return (
+    <div>
+      <Space style={{ marginBottom: 16, width: '100%' }} wrap>
+        <Select value={reportType} onChange={setReportType} style={{ width: 240 }} options={REPORT_TYPES} />
+        {reportType === 'muster' ? (
+          <DatePicker picker="month" value={month} onChange={(d) => setMonth(d || dayjs())} allowClear={false} />
+        ) : (
+          <DatePicker.RangePicker value={range} onChange={(v) => v && setRange(v)} allowClear={false} />
+        )}
+        <Select value={filterDept || undefined} onChange={(v) => setFilterDept(v || '')} allowClear style={{ width: 200 }} placeholder="All Departments" options={departments.map((d) => ({ label: d.name, value: d._id }))} />
+        <Button icon={<FileDown size={14} />} onClick={handleExport} disabled={isLoading || (reportType === 'muster' ? !musterReport?.employees?.length : !flatRows.length)}>
+          Export CSV
+        </Button>
+      </Space>
+
+      <Card styles={{ body: { padding: 0 } }}>
+        {reportType === 'muster' ? (
+          <Table
+            rowKey="employeeId" columns={musterColumns} dataSource={musterReport?.employees || []} loading={isLoading}
+            pagination={false} scroll={{ x: 900 }} size="small"
+            locale={{ emptyText: <Empty description="No employees found" /> }}
+          />
+        ) : (
+          <Table
+            rowKey={(r, i) => `${r.employeeCode}-${i}`}
+            columns={(flatColumnsByType[reportType] || []).map((c) => ({ title: c.label, dataIndex: c.key, key: c.key, render: c.render ? (_, r) => c.render(r) : undefined }))}
+            dataSource={flatRows} loading={isLoading} pagination={{ pageSize: 50 }} scroll={{ x: 800 }}
+            locale={{ emptyText: <Empty description="No records for this range" /> }}
+          />
+        )}
+      </Card>
+    </div>
+  );
+}
+
 // ── Exceptions tab ────────────────────────────────────────────────────────────
 function ExceptionsTab() {
   const { data, isLoading } = useQuery({
@@ -620,6 +737,9 @@ export default function AttendanceBoard() {
     { key: 'today', label: <Space size={6}><CalendarCheck size={14} />Today's Board</Space>, children: <TodayBoard hasPermission={hasPermission} /> },
     { key: 'holidays', label: <Space size={6}><CalendarDays size={14} />Holidays</Space>, children: <HolidaysCard full /> },
     { key: 'exceptions', label: <Space size={6}><TriangleAlert size={14} />Exceptions</Space>, children: <ExceptionsTab /> },
+    ...(hasPermission('attendance:export')
+      ? [{ key: 'reports', label: <Space size={6}><FileDown size={14} />Reports</Space>, children: <ReportsTab /> }]
+      : []),
     ...(hasPermission('audit:read')
       ? [{ key: 'audit', label: <Space size={6}><ShieldCheck size={14} />Audit Log</Space>, children: <AuditLogTab /> }]
       : []),

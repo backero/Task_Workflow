@@ -17,6 +17,7 @@ const workScheduleCtrl = require('../controllers/workSchedule.controller');
 const adminCtrl = require('../controllers/attendanceAdmin.controller');
 const auditCtrl = require('../controllers/attendanceAudit.controller');
 const policyCtrl = require('../controllers/attendancePolicy.controller');
+const reportsCtrl = require('../controllers/attendanceReports.controller');
 const { authenticate } = require('../middleware/auth.middleware');
 const { requireAttendancePermission } = require('../middleware/role.middleware');
 const { ATTENDANCE_PERMISSIONS } = require('../utils/attendanceConstants');
@@ -32,6 +33,11 @@ router.get('/exceptions', requireAttendancePermission(P.ATTENDANCE_REVIEW_EXCEPT
 router.get('/audit-logs', requireAttendancePermission(P.AUDIT_READ), auditCtrl.list);
 router.get('/policy', requireAttendancePermission(P.ATTENDANCE_READ), policyCtrl.get);
 router.put('/policy', requireAttendancePermission(P.RULES_CONFIGURE), policyCtrl.update);
+
+router.get('/reports/muster', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.muster);
+router.get('/reports/daily-punch', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.dailyPunch);
+router.get('/reports/working-hours', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.workingHours);
+router.get('/reports/leave-taken', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.leaveTaken);
 
 router.get('/periods/current', requireAttendancePermission(P.PERIOD_READ), periodsCtrl.getCurrent);
 router.get('/periods/config', requireAttendancePermission(P.PERIOD_READ), periodsCtrl.listConfigs);
