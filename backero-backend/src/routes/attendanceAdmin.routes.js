@@ -38,6 +38,8 @@ router.get('/reports/muster', requireAttendancePermission(P.ATTENDANCE_EXPORT), 
 router.get('/reports/daily-punch', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.dailyPunch);
 router.get('/reports/working-hours', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.workingHours);
 router.get('/reports/leave-taken', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.leaveTaken);
+router.get('/reports/employee-master', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.employeeMaster);
+router.get('/reports/device-enrollment', requireAttendancePermission(P.ATTENDANCE_EXPORT), reportsCtrl.deviceEnrollment);
 
 router.get('/periods/current', requireAttendancePermission(P.PERIOD_READ), periodsCtrl.getCurrent);
 router.get('/periods/config', requireAttendancePermission(P.PERIOD_READ), periodsCtrl.listConfigs);

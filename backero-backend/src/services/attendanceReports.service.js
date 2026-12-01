@@ -157,4 +157,50 @@ async function getLeaveTakenReport(organizationId, { dateFrom, dateTo, departmen
   });
 }
 
-module.exports = { getMusterReport, getDailyPunchReport, getWorkingHoursReport, getLeaveTakenReport };
+/** Employee master for device preparation and HR audits. This deliberately
+ * excludes salary, PAN and bank fields; those belong only in payroll exports. */
+async function getEmployeeMasterReport(organizationId, { departmentId }) {
+  const employees = await Employee.find({ organizationId, deletedAt: null, ...(departmentId ? { departmentId } : {}) })
+    .populate('departmentId', 'name')
+    .populate('designationId', 'title')
+    .sort({ fullName: 1 });
+  return employees.map((employee) => ({
+    employeeCode: employee.employeeCode,
+    fullName: employee.fullName,
+    phone: employee.phone || '',
+    departmentName: employee.departmentId?.name || '',
+    designationName: employee.designationId?.title || '',
+    category: employee.category,
+    employmentType: employee.employmentType,
+    dateOfJoining: employee.dateOfJoining,
+    biometricDeviceId: employee.biometricDeviceId || '',
+    shiftStartTime: employee.shiftStartTime || '',
+    shiftEndTime: employee.shiftEndTime || '',
+  }));
+}
+
+/** Device-enrollment worksheet. It tells the installer exactly which PIN to
+ * create on the terminal. An explicit biometric PIN wins; otherwise the
+ * stable employee code is the suggested device PIN and must be enrolled. */
+async function getDeviceEnrollmentReport(organizationId, { departmentId }) {
+  const employees = await listEmployees(organizationId, departmentId);
+  return employees.map((employee) => {
+    const explicitPin = String(employee.biometricDeviceId || '').trim();
+    return {
+      employeeCode: employee.employeeCode,
+      fullName: employee.fullName,
+      departmentName: employee.departmentId?.name || '',
+      devicePin: explicitPin || employee.employeeCode,
+      pinSource: explicitPin ? 'Configured biometric PIN' : 'Employee code fallback',
+      setupStatus: explicitPin ? 'READY TO ENROLL' : 'SET BIOMETRIC PIN',
+      cardNumber: '',
+      fingerprintEnrolled: 'To confirm on device',
+      faceEnrolled: 'Optional - to confirm on device',
+    };
+  });
+}
+
+module.exports = {
+  getMusterReport, getDailyPunchReport, getWorkingHoursReport, getLeaveTakenReport,
+  getEmployeeMasterReport, getDeviceEnrollmentReport,
+};

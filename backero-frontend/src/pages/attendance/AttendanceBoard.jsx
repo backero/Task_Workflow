@@ -552,6 +552,8 @@ function downloadCsv(filename, csvString) {
 }
 
 const REPORT_TYPES = [
+  { value: 'employee-master', label: 'Employee Master Report' },
+  { value: 'device-enrollment', label: 'Biometric Enrollment Sheet' },
   { value: 'muster', label: 'Muster Report (month grid)' },
   { value: 'daily-punch', label: 'Daily Punch Report' },
   { value: 'working-hours', label: 'Working Hours Report' },
@@ -566,9 +568,12 @@ function ReportsTab() {
   const departments = deptsData?.departments || [];
   const [filterDept, setFilterDept] = useState('');
 
+  const isSetupReport = ['employee-master', 'device-enrollment'].includes(reportType);
   const params = reportType === 'muster'
     ? { month: month.format('YYYY-MM'), department_id: filterDept || undefined }
-    : { date_from: range[0].format('YYYY-MM-DD'), date_to: range[1].format('YYYY-MM-DD'), department_id: filterDept || undefined };
+    : isSetupReport
+      ? { department_id: filterDept || undefined }
+      : { date_from: range[0].format('YYYY-MM-DD'), date_to: range[1].format('YYYY-MM-DD'), department_id: filterDept || undefined };
 
   const { data, isLoading } = useQuery({
     queryKey: ['attendance-report', reportType, params],
@@ -579,6 +584,18 @@ function ReportsTab() {
   const flatRows = reportType !== 'muster' ? (data?.rows || []) : [];
 
   const flatColumnsByType = {
+    'employee-master': [
+      { key: 'employeeCode', label: 'Employee Code' }, { key: 'fullName', label: 'Employee Name' },
+      { key: 'phone', label: 'Phone' }, { key: 'departmentName', label: 'Department' }, { key: 'designationName', label: 'Designation' },
+      { key: 'category', label: 'Category' }, { key: 'employmentType', label: 'Employment Type' },
+      { key: 'dateOfJoining', label: 'Joining Date', render: (r) => dayjs(r.dateOfJoining).format('DD MMM YYYY') },
+      { key: 'biometricDeviceId', label: 'Biometric PIN' }, { key: 'shiftStartTime', label: 'Shift Start' }, { key: 'shiftEndTime', label: 'Shift End' },
+    ],
+    'device-enrollment': [
+      { key: 'employeeCode', label: 'Employee Code' }, { key: 'fullName', label: 'Employee Name' }, { key: 'departmentName', label: 'Department' },
+      { key: 'devicePin', label: 'Device PIN' }, { key: 'pinSource', label: 'PIN Source' }, { key: 'setupStatus', label: 'Setup Status' },
+      { key: 'cardNumber', label: 'Card Number' }, { key: 'fingerprintEnrolled', label: 'Fingerprint' }, { key: 'faceEnrolled', label: 'Face' },
+    ],
     'daily-punch': [
       { key: 'employeeCode', label: 'Code' }, { key: 'fullName', label: 'Name' }, { key: 'departmentName', label: 'Department' },
       { key: 'date', label: 'Date', render: (r) => dayjs(r.date).format('DD MMM YYYY') },
@@ -623,7 +640,7 @@ function ReportsTab() {
         <Select value={reportType} onChange={setReportType} style={{ width: 240 }} options={REPORT_TYPES} />
         {reportType === 'muster' ? (
           <DatePicker picker="month" value={month} onChange={(d) => setMonth(d || dayjs())} allowClear={false} />
-        ) : (
+        ) : !isSetupReport && (
           <DatePicker.RangePicker value={range} onChange={(v) => v && setRange(v)} allowClear={false} />
         )}
         <Select value={filterDept || undefined} onChange={(v) => setFilterDept(v || '')} allowClear style={{ width: 200 }} placeholder="All Departments" options={departments.map((d) => ({ label: d.name, value: d._id }))} />

@@ -28,3 +28,15 @@ exports.leaveTaken = asyncHandler(async (req, res) => {
   const rows = await reports.getLeaveTakenReport(req.user.organizationId, { dateFrom, dateTo, departmentId });
   sendSuccess(res, { rows });
 });
+
+exports.employeeMaster = asyncHandler(async (req, res) => {
+  const { department_id: departmentId } = req.query;
+  const rows = await reports.getEmployeeMasterReport(req.user.organizationId, { departmentId });
+  sendSuccess(res, { rows });
+});
+
+exports.deviceEnrollment = asyncHandler(async (req, res) => {
+  const { department_id: departmentId } = req.query;
+  const rows = await reports.getDeviceEnrollmentReport(req.user.organizationId, { departmentId });
+  sendSuccess(res, { rows });
+});
