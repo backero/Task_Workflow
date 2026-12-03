@@ -71,6 +71,7 @@ const productHistoryRoutes    = require('./src/routes/productHistory.routes');
 const remainderRoutes         = require('./src/routes/remainder.routes');
 const waChatsRoutes           = require('./src/routes/waChats.routes');
 const admsPushRoutes          = require('./src/routes/admsPush.routes');
+const jisecureRoutes          = require('./src/routes/jisecure.routes');
 
 const app = express();
 const server = http.createServer(app);
@@ -159,8 +160,14 @@ const authLimiter = rateLimit({
 });
 app.use('/api/auth/', authLimiter);
 
-// Body parsing
-app.use(express.json({ limit: '10mb' }));
+// Body parsing — `verify` stashes the raw bytes alongside the parsed body so
+// routes needing HMAC signature verification (e.g. jiSECURE's webhook) can
+// hash the exact bytes that were signed, not a re-serialization of req.body
+// (which could byte-differ from the original and fail the signature check).
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, res, buf) => { req.rawBody = buf; },
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(cookieParser());
 app.use(compression());
@@ -252,6 +259,11 @@ app.use('/api/wa-chats', waChatsRoutes);
 // hits a fixed /iclock/... path regardless of the server URL configured on
 // the device, and can't send our JWT auth. See admsPush.routes.js.
 app.use('/iclock', admsPushRoutes);
+// Also mounted at the root — jiSECURE's cloud calls a URL you register with
+// them (not a fixed path like /iclock), but kept out of /api for the same
+// reason: it can't send our JWT, trust comes from HMAC signature instead.
+// See jisecure.routes.js.
+app.use('/jisecure', jisecureRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {
