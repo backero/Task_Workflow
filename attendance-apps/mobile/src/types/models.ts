@@ -113,3 +113,25 @@ export interface WorkSchedule {
   week_off_days: number[];
   effective_from: string;
 }
+
+export interface PayrollRecord {
+  id: string;
+  basic_earnings: number;
+  deductions: number;
+  net_salary: number;
+  is_finalized: boolean;
+  created_at: string;
+}
+
+export type AdvanceStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CLOSED';
+
+export interface AdvanceRequest {
+  id: string;
+  requested_amount: number;
+  approved_amount: number | null;
+  monthly_installment: number | null;
+  remaining_balance: number | null;
+  reason: string;
+  status: AdvanceStatus;
+  created_at: string;
+}

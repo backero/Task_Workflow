@@ -5,7 +5,7 @@
  * backend's schemas). Keeping the mapping here, at the API boundary, means
  * every screen stays untouched by the backend swap.
  */
-import type {AttendanceRecord, Employee, Holiday, TeamAttendanceRow, WorkSchedule} from '../types/models';
+import type {AdvanceRequest, AttendanceRecord, Employee, Holiday, PayrollRecord, TeamAttendanceRow, WorkSchedule} from '../types/models';
 
 interface NodeAttendance {
   _id: string;
@@ -116,5 +116,49 @@ export function mapWorkSchedule(row: NodeWorkSchedule): WorkSchedule {
     id: row._id,
     week_off_days: row.weekOffDays,
     effective_from: row.effectiveFrom,
+  };
+}
+
+interface NodePayrollRecord {
+  _id: string;
+  basicEarnings: number;
+  deductions: number;
+  netSalary: number;
+  isFinalized: boolean;
+  createdAt: string;
+}
+
+export function mapPayrollRecord(row: NodePayrollRecord): PayrollRecord {
+  return {
+    id: row._id,
+    basic_earnings: row.basicEarnings,
+    deductions: row.deductions,
+    net_salary: row.netSalary,
+    is_finalized: row.isFinalized,
+    created_at: row.createdAt,
+  };
+}
+
+interface NodeAdvance {
+  _id: string;
+  requestedAmount: number;
+  approvedAmount: number | null;
+  monthlyInstallment: number | null;
+  remainingBalance: number | null;
+  reason: string;
+  status: AdvanceRequest['status'];
+  createdAt: string;
+}
+
+export function mapAdvance(row: NodeAdvance): AdvanceRequest {
+  return {
+    id: row._id,
+    requested_amount: row.requestedAmount,
+    approved_amount: row.approvedAmount,
+    monthly_installment: row.monthlyInstallment,
+    remaining_balance: row.remainingBalance,
+    reason: row.reason,
+    status: row.status,
+    created_at: row.createdAt,
   };
 }

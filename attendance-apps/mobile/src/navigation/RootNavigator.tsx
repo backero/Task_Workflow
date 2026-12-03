@@ -1,7 +1,7 @@
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {LayoutDashboard, History, CalendarDays, MapPin, UserRound, Users} from 'lucide-react-native';
+import {LayoutDashboard, History, CalendarDays, MapPin, UserRound, Users, QrCode, Wallet, HandCoins} from 'lucide-react-native';
 import React from 'react';
 import BootSplash from 'react-native-bootsplash';
 
@@ -11,7 +11,10 @@ import AttendanceHistoryScreen from '../screens/AttendanceHistoryScreen';
 import DashboardScreen from '../screens/DashboardScreen';
 import FieldSessionScreen from '../screens/FieldSessionScreen';
 import HolidaysScreen from '../screens/HolidaysScreen';
+import KioskModeScreen from '../screens/KioskModeScreen';
 import LoginScreen from '../screens/LoginScreen';
+import MyAdvancesScreen from '../screens/MyAdvancesScreen';
+import MyPayrollScreen from '../screens/MyPayrollScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import TeamDashboardScreen from '../screens/TeamDashboardScreen';
 import {useGetMyEmployeeProfileQuery} from '../store/employeesApi';
@@ -63,6 +66,18 @@ function TeamIcon(props: TabIconProps): React.JSX.Element {
   return <Users {...props} />;
 }
 
+function KioskIcon(props: TabIconProps): React.JSX.Element {
+  return <QrCode {...props} />;
+}
+
+function PayrollIcon(props: TabIconProps): React.JSX.Element {
+  return <Wallet {...props} />;
+}
+
+function AdvancesIcon(props: TabIconProps): React.JSX.Element {
+  return <HandCoins {...props} />;
+}
+
 function AppTabNavigator(): React.JSX.Element {
   // Mirrors apps/employee-web's Layout.tsx: the Field Session tab only
   // appears for FIELD-category employees. `skip` never applies here since
@@ -76,6 +91,10 @@ function AppTabNavigator(): React.JSX.Element {
   // seeing it and hitting a 403 on open.
   const {data: currentUser} = useGetCurrentUserQuery();
   const canViewTeam = hasAccess(currentUser?.role, currentUser?.permissions, 'attendance:read');
+  // Kiosk Mode punches attendance for OTHER employees from one shared phone —
+  // gated the same as managing biometric devices (device:manage), since it's
+  // the same kind of elevated, device-level trust, not a personal-use tab.
+  const canUseKiosk = hasAccess(currentUser?.role, currentUser?.permissions, 'device:manage');
 
   return (
     <AppTabs.Navigator screenOptions={tabBarScreenOptions}>
@@ -106,6 +125,23 @@ function AppTabNavigator(): React.JSX.Element {
         component={HolidaysScreen}
         options={{title: 'Holidays', tabBarIcon: HolidaysIcon, animation: 'shift', headerShown: false}}
       />
+      <AppTabs.Screen
+        name="Payroll"
+        component={MyPayrollScreen}
+        options={{title: 'Payroll', tabBarIcon: PayrollIcon, animation: 'shift', headerShown: false}}
+      />
+      <AppTabs.Screen
+        name="Advances"
+        component={MyAdvancesScreen}
+        options={{title: 'Advances', tabBarIcon: AdvancesIcon, animation: 'shift', headerShown: false}}
+      />
+      {canUseKiosk ? (
+        <AppTabs.Screen
+          name="Kiosk"
+          component={KioskModeScreen}
+          options={{title: 'Kiosk', tabBarIcon: KioskIcon, animation: 'shift', headerShown: false}}
+        />
+      ) : null}
       {isFieldEmployee ? (
         <AppTabs.Screen
           name="FieldSession"

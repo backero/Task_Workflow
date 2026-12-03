@@ -56,6 +56,6 @@ const fetchBaseQuery = (): BaseQueryFn<ApiQueryArgs, unknown, RtkApiError> => as
 export const apiSlice = createApi({
   reducerPath: 'api',
   baseQuery: fetchBaseQuery(),
-  tagTypes: ['Attendance', 'Employee'],
+  tagTypes: ['Attendance', 'Employee', 'Payroll', 'Advance'],
   endpoints: () => ({}),
 });

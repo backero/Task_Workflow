@@ -25,6 +25,8 @@
     "@sentry/react-native": "^6.5.0",
     "lottie-react-native": "^7.5.0",
     "lucide-react-native": "^1.37.0",
+    "react-native-camera-kit": "^18.0.1",
+    "react-native-keep-awake": "^4.0.0",
     "react": "19.2.3",
     "react-native": "0.87.1",
     "react-native-bootsplash": "^7.3.2",
