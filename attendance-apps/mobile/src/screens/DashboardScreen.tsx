@@ -1,5 +1,5 @@
 import {useFocusEffect} from '@react-navigation/native';
-import React, {useCallback} from 'react';
+import React, {useCallback, useMemo} from 'react';
 import {RefreshControl, ScrollView, StyleSheet, Text, View} from 'react-native';
 
 import StatusBadge from '../components/StatusBadge';
@@ -7,11 +7,58 @@ import SwipeToPunch from '../components/SwipeToPunch';
 import LoadingIndicator from '../components/ui/LoadingIndicator';
 import {snackbarStore} from '../components/snackbar/store';
 import {ApiError} from '../api/client';
+import {hasAccess} from '../auth/permissions';
 import {useGetMyAttendanceQuery, usePunchAttendanceMutation} from '../store/attendanceApi';
+import {useGetTeamTodayQuery} from '../store/teamApi';
+import {useGetCurrentUserQuery} from '../store/userApi';
 import {destructive, neutral, primary, radius, spacing, surface, text as textColor, typography} from '../theme/palette';
+import {attendanceStatusColors} from '../theme/statusColors';
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+// Same four buckets as the web Attendance Board's "Today's Operations"
+// header (Present today / Late arrivals / Absent-missing / On approved
+// leave) — kept in sync with that grouping rather than inventing a
+// different one for mobile.
+function TeamSummaryCards(): React.JSX.Element | null {
+  const {data: currentUser} = useGetCurrentUserQuery();
+  const canViewTeam = hasAccess(currentUser?.role, currentUser?.permissions, 'attendance:read');
+  const {data: rows} = useGetTeamTodayQuery(undefined, {skip: !canViewTeam});
+
+  const counts = useMemo(() => {
+    const list = rows ?? [];
+    return {
+      present: list.filter(r => r.status === 'PRESENT').length,
+      late: list.filter(r => r.status === 'LATE').length,
+      absent: list.filter(r => !r.status || r.status === 'ABSENT' || r.status === 'MISSING_PUNCH').length,
+      onLeave: list.filter(r => r.status === 'ON_LEAVE').length,
+    };
+  }, [rows]);
+
+  if (!canViewTeam || !rows) return null;
+
+  return (
+    <View style={styles.summaryGrid}>
+      <View style={[styles.summaryCard, styles.summaryPresent]}>
+        <Text style={styles.summaryValue}>{counts.present}</Text>
+        <Text style={styles.summaryLabel}>Present today</Text>
+      </View>
+      <View style={[styles.summaryCard, styles.summaryLate]}>
+        <Text style={styles.summaryValue}>{counts.late}</Text>
+        <Text style={styles.summaryLabel}>Late arrivals</Text>
+      </View>
+      <View style={[styles.summaryCard, styles.summaryAbsent]}>
+        <Text style={styles.summaryValue}>{counts.absent}</Text>
+        <Text style={styles.summaryLabel}>Absent / missing</Text>
+      </View>
+      <View style={[styles.summaryCard, styles.summaryLeave]}>
+        <Text style={styles.summaryValue}>{counts.onLeave}</Text>
+        <Text style={styles.summaryLabel}>On approved leave</Text>
+      </View>
+    </View>
+  );
 }
 
 export default function DashboardScreen(): React.JSX.Element {
@@ -47,6 +94,8 @@ export default function DashboardScreen(): React.JSX.Element {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={isLoading} onRefresh={() => void refetch()} tintColor={primary.base} />}>
       <Text style={styles.heading}>Today</Text>
+
+      <TeamSummaryCards />
 
       {isLoading && !today ? (
         <LoadingIndicator />
@@ -106,4 +155,30 @@ const styles = StyleSheet.create({
   },
   body: {fontSize: typography.scale.body.size, color: textColor.secondary},
   error: {fontSize: typography.scale.body.size, color: destructive},
+  summaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  summaryCard: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    borderRadius: radius.card,
+    padding: spacing.md,
+  },
+  summaryPresent: {backgroundColor: attendanceStatusColors.PRESENT.bg},
+  summaryLate: {backgroundColor: attendanceStatusColors.LATE.bg},
+  summaryAbsent: {backgroundColor: attendanceStatusColors.ABSENT.bg},
+  summaryLeave: {backgroundColor: attendanceStatusColors.ON_LEAVE.bg},
+  summaryValue: {
+    fontSize: typography.scale.h1.size,
+    fontWeight: typography.scale.h1.weight as '600',
+    color: textColor.primary,
+  },
+  summaryLabel: {
+    fontSize: typography.scale.caption.size,
+    color: textColor.secondary,
+    marginTop: 2,
+  },
 });
