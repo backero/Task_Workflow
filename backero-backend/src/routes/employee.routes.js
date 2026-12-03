@@ -6,6 +6,7 @@
 const router = require('express').Router();
 const multer = require('multer');
 const employeeCtrl = require('../controllers/employee.controller');
+const kioskCtrl = require('../controllers/employeeKiosk.controller');
 const designationCtrl = require('../controllers/designation.controller');
 const { authenticate } = require('../middleware/auth.middleware');
 const { requireAttendancePermission } = require('../middleware/role.middleware');
@@ -33,5 +34,9 @@ router.post('', requireAttendancePermission(ATTENDANCE_PERMISSIONS.EMPLOYEE_MANA
 router.get('/:id', employeeCtrl.getById);
 router.patch('/:id', requireAttendancePermission(ATTENDANCE_PERMISSIONS.EMPLOYEE_MANAGE), employeeCtrl.update);
 router.post('/:id/photo', requireAttendancePermission(ATTENDANCE_PERMISSIONS.EMPLOYEE_MANAGE), photoUpload.single('photo'), employeeCtrl.updateEmployeePhoto);
+
+router.post('/:id/kiosk/badge', requireAttendancePermission(ATTENDANCE_PERMISSIONS.EMPLOYEE_MANAGE), kioskCtrl.generateBadge);
+router.put('/:id/kiosk/pin', requireAttendancePermission(ATTENDANCE_PERMISSIONS.EMPLOYEE_MANAGE), kioskCtrl.setPin);
+router.delete('/:id/kiosk/pin', requireAttendancePermission(ATTENDANCE_PERMISSIONS.EMPLOYEE_MANAGE), kioskCtrl.clearPin);
 
 module.exports = router;

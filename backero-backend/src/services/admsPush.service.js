@@ -129,4 +129,4 @@ async function ingestAttLog(device, bodyText, { io } = {}) {
   return { ingested, matched, unmatched };
 }
 
-module.exports = { findDeviceBySerial, handshakeResponse, ingestAttLog };
+module.exports = { findDeviceBySerial, handshakeResponse, ingestAttLog, inferEventType };

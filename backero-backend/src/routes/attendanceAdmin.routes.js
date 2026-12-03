@@ -18,6 +18,7 @@ const adminCtrl = require('../controllers/attendanceAdmin.controller');
 const auditCtrl = require('../controllers/attendanceAudit.controller');
 const policyCtrl = require('../controllers/attendancePolicy.controller');
 const reportsCtrl = require('../controllers/attendanceReports.controller');
+const kioskCtrl = require('../controllers/employeeKiosk.controller');
 const { authenticate } = require('../middleware/auth.middleware');
 const { requireAttendancePermission } = require('../middleware/role.middleware');
 const { ATTENDANCE_PERMISSIONS } = require('../utils/attendanceConstants');
@@ -65,6 +66,7 @@ router.post(
 );
 
 router.post('/bulk-adjust', requireAttendancePermission(P.ATTENDANCE_CORRECT), boardCtrl.bulkAdjust);
+router.post('/kiosk/punch', kioskCtrl.punch);
 
 // Generic params last — see header comment on ordering.
 router.get('/:employeeId', requireAttendancePermission(P.ATTENDANCE_READ), boardCtrl.getEmployeeHistory);

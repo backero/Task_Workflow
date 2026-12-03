@@ -11,6 +11,50 @@ import { Avatar, Button, Checkbox, Col, Drawer, Input, Row, Select, Space, Typog
 
 const { Text } = Typography;
 
+function KioskBadgeSection({ employeeId }) {
+  const [qrImage, setQrImage] = useState(null);
+  const [pin, setPin] = useState('');
+
+  const generateMutation = useMutation({
+    mutationFn: () => api.post(`/employees/${employeeId}/kiosk/badge`),
+    onSuccess: (res) => { setQrImage(res.data.qr_image); toast.success('Badge generated'); },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to generate badge'),
+  });
+
+  const pinMutation = useMutation({
+    mutationFn: () => api.put(`/employees/${employeeId}/kiosk/pin`, { pin }),
+    onSuccess: () => toast.success('PIN set'),
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed to set PIN'),
+  });
+
+  return (
+    <div>
+      <Text strong style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>Kiosk Badge (shared-phone punching)</Text>
+      <Text type="secondary" style={{ fontSize: 11, display: 'block', marginBottom: 8 }}>
+        Print this QR code onto the employee's ID badge — scanning it on the kiosk phone punches them in/out.
+        A PIN is an optional backup if the badge is lost or damaged.
+      </Text>
+      <Space direction="vertical" style={{ width: '100%' }} size={10}>
+        {qrImage && (
+          <img src={qrImage} alt="Kiosk QR badge" style={{ width: 160, height: 160, border: '1px solid #f0f0f0', borderRadius: 8 }} />
+        )}
+        <Button size="small" loading={generateMutation.isPending} onClick={() => generateMutation.mutate()}>
+          {qrImage ? 'Regenerate Badge' : 'Generate Badge'}
+        </Button>
+        <Space.Compact style={{ width: '100%' }}>
+          <Input
+            placeholder="4–6 digit PIN (optional)" value={pin} maxLength={6}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+          />
+          <Button loading={pinMutation.isPending} disabled={!/^\d{4,6}$/.test(pin)} onClick={() => pinMutation.mutate()}>
+            Set PIN
+          </Button>
+        </Space.Compact>
+      </Space>
+    </div>
+  );
+}
+
 const CATEGORIES = [
   { value: 'OFFICE', label: 'Office' },
   { value: 'FIELD', label: 'Field' },
@@ -378,6 +422,8 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
               Only needed if this employee punches on a biometric device — the ID/PIN they're enrolled under there. Leave blank otherwise.
             </Text>
           </div>
+
+          {isEdit && <KioskBadgeSection employeeId={editEmployee._id} />}
 
           <div>
             <Text strong style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>Bank Details (for payslips)</Text>

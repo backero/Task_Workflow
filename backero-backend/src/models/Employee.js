@@ -62,6 +62,12 @@ const employeeSchema = new mongoose.Schema({
   // not something this foundation-scope payroll module tries to infer itself.
   pfApplicable: { type: Boolean, default: false },
   esiApplicable: { type: Boolean, default: false },
+  // Shared-kiosk-phone punching — a QR badge (random token, not the guessable
+  // employeeCode) and/or a short PIN let a single shared phone at the
+  // entrance punch attendance for whoever scans/types theirs, without the
+  // phone needing each employee's own login. See employeeKiosk.service.js.
+  kioskQrToken: { type: String, default: null, unique: true, sparse: true },
+  kioskPin: { type: String, default: null, select: false },
 
   // Part-time employees commonly work different hours than the org default
   // (e.g. a 10:00-14:00 shift vs the standard 09:00-18:00) — these three are
