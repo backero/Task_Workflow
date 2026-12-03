@@ -12,7 +12,7 @@
 import React, {useCallback, useRef, useState} from 'react';
 import {ActivityIndicator, Modal, PermissionsAndroid, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View} from 'react-native';
 import {Camera} from 'react-native-camera-kit';
-import KeepAwake from 'react-native-keep-awake';
+import {useKeepAwake} from '@sayem314/react-native-keep-awake';
 
 import {snackbarStore} from '../components/snackbar/store';
 import {useKioskPunchMutation} from '../store/kioskApi';
@@ -35,6 +35,7 @@ const RESCAN_DEBOUNCE_MS = 4000;
 type PermissionState = 'CHECKING' | 'GRANTED' | 'DENIED';
 
 export default function KioskModeScreen(): React.JSX.Element {
+  useKeepAwake();
   const [permission, setPermission] = useState<PermissionState>('CHECKING');
   const [pinModalVisible, setPinModalVisible] = useState(false);
   const [employeeCode, setEmployeeCode] = useState('');
@@ -100,8 +101,6 @@ export default function KioskModeScreen(): React.JSX.Element {
 
   return (
     <View style={styles.container}>
-      <KeepAwake />
-
       {permission === 'GRANTED' ? (
         <Camera style={styles.camera} scanBarcode onReadCode={handleReadCode} showFrame laserColor={primary.base} frameColor={surface} />
       ) : permission === 'CHECKING' ? (
