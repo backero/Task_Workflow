@@ -149,8 +149,26 @@ async function getConnectionStatus() {
   try {
     const client = await getAuthorizedClient();
     if (!client) return { connected: true, healthy: false, connectedEmail: doc.connectedEmail || null };
-    await client.getAccessToken();
-    return { connected: true, healthy: true, connectedEmail: doc.connectedEmail || null };
+    const token = await client.getAccessToken();
+    // A refresh token can remain valid while being limited to email-only
+    // access (for example, after the OAuth consent configuration changed).
+    // Treat that state as unhealthy so Document Wallet exposes Reconnect
+    // instead of misleading the admin with a green Drive badge.
+    const tokenInfo = await google.oauth2({ version: 'v2', auth: client }).tokeninfo({
+      access_token: token.token,
+    });
+    const grantedScopes = new Set(String(tokenInfo.data.scope || '').split(/\s+/));
+    const requiredScopes = [
+      'https://www.googleapis.com/auth/drive',
+      'https://www.googleapis.com/auth/spreadsheets',
+    ];
+    const healthy = requiredScopes.every((scope) => grantedScopes.has(scope));
+    return {
+      connected: true,
+      healthy,
+      connectedEmail: doc.connectedEmail || null,
+      missingScopes: healthy ? [] : requiredScopes.filter((scope) => !grantedScopes.has(scope)),
+    };
   } catch (error) {
     invalidateCache();
     logger.warn(`[GoogleDrive] Connected account needs reauthorization: ${error.code || error.name}`);
