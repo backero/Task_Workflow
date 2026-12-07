@@ -283,7 +283,10 @@ async function syncMarketplaceSheet(organizationId) {
   // ASIN performance is a selected Business Reports period, not a daily
   // reading. Keep it out of the Amazon daily tab so it cannot be mistaken for
   // today's orders or sales.
-  const latestAmazon = snapshots.filter((snapshot) => snapshot.platform === 'amazon').at(-1);
+  const amazonSnapshots = snapshots.filter((snapshot) => snapshot.platform === 'amazon');
+  const latestAmazon = [...amazonSnapshots].reverse().find((snapshot) => (
+    Array.isArray(snapshot?.data?.asinPerformance?.rows) && snapshot.data.asinPerformance.rows.length
+  )) || amazonSnapshots.at(-1);
   const asinPerformance = latestAmazon?.data?.asinPerformance || {};
   const [rangeStart = '', rangeEnd = ''] = Array.isArray(asinPerformance.range) ? asinPerformance.range : [];
   const asinRows = (asinPerformance.rows || []).filter((row) => row && typeof row === 'object').map((row) => [

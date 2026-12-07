@@ -12,6 +12,7 @@ const root = __dirname;
 const capturePath = path.join(root, 'data', 'capture.json');
 const session = process.env.AMAZON_BROWSER_SESSION || 'amazon-seller-connect';
 const pollSeconds = Math.max(120, Number(process.env.AMAZON_BROWSER_POLL_SECONDS || 900));
+const dashboardUrl = 'https://sellercentral.amazon.in/amazonsell/business?ref=homepage_direct_serve_ngs';
 const browserBinary = process.env.AGENT_BROWSER_BIN
   || (process.platform === 'win32'
     ? path.join(process.env.APPDATA || '', 'npm', 'node_modules', 'agent-browser', 'bin', 'agent-browser-win32-x64.exe')
@@ -449,6 +450,12 @@ function capture() {
   try {
     // Reuse the active managed Seller Central tab. Reopening it each cycle can
     // interrupt a human handling Amazon's occasional verification prompt.
+    // This is the dedicated collector tab, so always begin at the dashboard.
+    // Report readers navigate within the same tab and can leave it on a
+    // virtualised report (or a short-lived empty document). Beginning every
+    // run here prevents that UI state from being mistaken for a logout.
+    browser('open', dashboardUrl);
+    browser('wait', '2500');
     let snapshot = browser('snapshot', '-i');
     const dashboardMetrics = parseDashboard(snapshot, capturedAt);
     // A Seller Central news card can contain the phrase "Sign in" even when
@@ -477,8 +484,23 @@ function capture() {
     }
     const parsed = parseSnapshot(browser('snapshot', '-i'), capturedAt);
     parsed.metrics = { ...dashboardMetrics, ...parsed.metrics };
-    const dailySalesTraffic = collectSalesTrafficReport(capturedAt);
-    const asinPerformance = collectAsinPerformance(capturedAt);
+    // Seller Central sometimes replaces the report tab with an empty loading
+    // document while a virtualized report is mounting.  A report reader
+    // failure must not discard the independently captured dashboard facts.
+    // Each reader is therefore best-effort; it will be retried on the next
+    // scheduled cycle without marking a valid Seller Central login as failed.
+    let dailySalesTraffic = [];
+    let asinPerformance = { range: [], rows: [], capturedAt };
+    try {
+      dailySalesTraffic = collectSalesTrafficReport(capturedAt);
+    } catch (error) {
+      console.warn(`amazon sales/traffic report skipped: ${error.message}`);
+    }
+    try {
+      asinPerformance = collectAsinPerformance(capturedAt);
+    } catch (error) {
+      console.warn(`amazon ASIN report skipped: ${error.message}`);
+    }
     const hasDashboardMetrics = Object.values(parsed.metrics)
       .some((group) => group && typeof group === 'object' && Object.keys(group).length > 0);
     // Product Performance and Sales & Traffic can be unavailable for a
@@ -526,15 +548,26 @@ function writeCapture() {
   // A transient CDP disconnect must not erase the most recent authenticated
   // Seller Central reading. Preserve its timestamp and figures, but expose the
   // failed attempt as a status so the dashboard never represents it as fresh.
-  if (data.status.state !== 'ok' && fs.existsSync(capturePath)) {
+  if (fs.existsSync(capturePath)) {
     try {
       const previous = JSON.parse(fs.readFileSync(capturePath, 'utf8'));
-      if (previous?.lastScrapedAt && (previous?.status?.state === 'ok' || previous?.status?.previousCaptureAt)) {
+      if (data.status.state !== 'ok' && previous?.lastScrapedAt && (previous?.status?.state === 'ok' || previous?.status?.previousCaptureAt)) {
         data = {
           ...previous,
           status: { ...data.status, previousCaptureAt: previous.lastScrapedAt },
           lastAttemptAt: now(),
         };
+      }
+      // A dashboard capture can succeed while a separate Business Reports
+      // view is still loading. Retain those prior real rows rather than
+      // clearing historical Amazon reporting in the next Sheets sync.
+      if (data.status.state === 'ok') {
+        if (!data.salesTrafficByDate?.length && previous?.salesTrafficByDate?.length) {
+          data.salesTrafficByDate = previous.salesTrafficByDate;
+        }
+        if (!data.asinPerformance?.rows?.length && previous?.asinPerformance?.rows?.length) {
+          data.asinPerformance = previous.asinPerformance;
+        }
       }
     } catch {
       // An invalid previous local file is not safe to reuse.
