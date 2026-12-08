@@ -94,7 +94,18 @@ app.set('io', io);
 // (never committed) — some page relies on an inline script Helmet's default CSP
 // was blocking. Ported back into source here so it survives redeploys.
 app.use(helmet({ contentSecurityPolicy: { directives: { ...helmet.contentSecurityPolicy.getDefaultDirectives(), 'script-src': ["'self'", "'unsafe-inline'"] } } }));
-app.use(mongoSanitize());
+// Meta's WhatsApp webhook verification handshake (GET /api/whatsapp/webhook)
+// uses fixed, dotted query key names (hub.mode, hub.verify_token,
+// hub.challenge) mandated by Meta's own protocol — express-mongo-sanitize
+// strips any key containing a literal "." (NoSQL-injection prevention),
+// silently deleting all three and making the handshake fail with every
+// token, correct or not. Skip sanitization for only this one GET route;
+// it does no DB queries built from user input anyway, nothing else here
+// depends on req.query having dots.
+app.use((req, res, next) => {
+  if (req.method === 'GET' && req.path === '/api/whatsapp/webhook') return next();
+  mongoSanitize()(req, res, next);
+});
 app.use(hpp());
 
 // Passport (stateless — no session)
