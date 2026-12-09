@@ -282,7 +282,10 @@ async function confirmOperation({ orgId, operator, phone, message }) {
 }
 
 async function handleAdminOperationsMessage({ org, message, senderPhone, senderName }) {
-  if (!enabledAdminNumbers().includes(senderPhone)) return false;
+  if (!enabledAdminNumbers().includes(senderPhone)) {
+    logger.debug(`[WA Operations] Message from ${senderPhone} not in admin allowlist — will be processed as lead/notification`);
+    return false;
+  }
   const operator = await User.findOne({ organizationId: org._id, isActive: true, $or: [{ phone: new RegExp(`${senderPhone}$`) }, { whatsapp: new RegExp(`${senderPhone}$`) }] });
   if (!operator || !['founder', 'chairman', 'super_admin', 'admin'].includes(operator.role)) {
     logger.warn(`[WA Operations] Inbound message from allowlisted number ${senderPhone} has no matching admin-role user — ignoring`);
