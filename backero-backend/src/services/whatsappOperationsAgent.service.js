@@ -282,8 +282,9 @@ async function confirmOperation({ orgId, operator, phone, message }) {
 }
 
 async function handleAdminOperationsMessage({ org, message, senderPhone, senderName }) {
-  if (!enabledAdminNumbers().includes(senderPhone)) {
-    logger.debug(`[WA Operations] Message from ${senderPhone} not in admin allowlist — will be processed as lead/notification`);
+  const admins = enabledAdminNumbers();
+  if (!admins.includes(senderPhone)) {
+    logger.info(`[WA Operations] DIAG: senderPhone="${senderPhone}" admins=${JSON.stringify(admins)} rawEnv="${process.env.WHATSAPP_OPERATIONS_ADMIN_NUMBERS}" — not in admin allowlist, processed as lead/notification`);
     return false;
   }
   const operator = await User.findOne({ organizationId: org._id, isActive: true, $or: [{ phone: new RegExp(`${senderPhone}$`) }, { whatsapp: new RegExp(`${senderPhone}$`) }] });
