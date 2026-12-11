@@ -26,6 +26,7 @@ let _consecutive440s = 0;
 let _lastConnectedAt = 0;
 let _postConnectRetries = 0;
 let _consecutiveGenericFails = 0;
+let reconnectTimer = null;
 
 // Kept outside `persistMessage` because Baileys loads lazily when the CRO
 // connector starts.  It is set during init and lets us download the encrypted
@@ -41,14 +42,17 @@ const _closeSock = () => {
 
 const _scheduleReinit = (delayMs = 3000, clearSession = false) => {
   isInitializing = false;
-  if (clearSession) {
-    setTimeout(async () => {
+  // A close event can be emitted by an older socket after a newer session has
+  // opened. Keep just one scheduled reconnect so those stale events cannot
+  // create two simultaneous linked-device streams (WhatsApp then returns 440).
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(async () => {
+    reconnectTimer = null;
+    if (clearSession) {
       await clearMongoSession(SESSION_ID).catch(() => {});
-      setTimeout(() => initWhatsAppCroSync(io_ref), 500);
-    }, 200);
-  } else {
-    setTimeout(() => initWhatsAppCroSync(io_ref), delayMs);
-  }
+    }
+    initWhatsAppCroSync(io_ref);
+  }, delayMs);
 };
 
 // ── Inbound message → WaChatMessage ────────────────────────────────────────────
@@ -352,7 +356,7 @@ const initWhatsAppCroSync = async (io) => {
       debug: noop, trace: noop, fatal: noop, child: () => silentLogger,
     };
 
-    sock = makeWASocket({
+    const activeSock = makeWASocket({
       version,
       auth: state,
       printQRInTerminal: true,
@@ -362,10 +366,11 @@ const initWhatsAppCroSync = async (io) => {
       syncFullHistory: true,
       logger: silentLogger,
     });
+    sock = activeSock;
 
-    sock.ev.on('creds.update', saveCreds);
+    activeSock.ev.on('creds.update', saveCreds);
 
-    sock.ev.on('messages.upsert', async ({ messages }) => {
+    activeSock.ev.on('messages.upsert', async ({ messages }) => {
       for (const msg of messages || []) {
         await persistMessage(msg).catch((err) => logger.error(`[WA CRO Sync] ${err.message}`));
       }
@@ -375,14 +380,16 @@ const initWhatsAppCroSync = async (io) => {
     // syncFullHistory: true above) — without this handler, only messages sent/received
     // AFTER the connection opens were ever captured; pre-existing conversations never
     // showed up here even though the "linked device" itself has the full history.
-    sock.ev.on('messaging-history.set', async ({ messages, isLatest }) => {
+    activeSock.ev.on('messaging-history.set', async ({ messages, isLatest }) => {
       logger.info(`[WA CRO Sync] History sync: ${messages?.length || 0} messages (isLatest=${isLatest})`);
       for (const msg of messages || []) {
         await persistMessage(msg, 'history').catch((err) => logger.error(`[WA CRO Sync] history persist: ${err.message}`));
       }
     });
 
-    sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+    activeSock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+      // Ignore late events from a socket that has already been replaced.
+      if (sock !== activeSock) return;
       if (qr) {
         qrCode = qr;
         qrVersion += 1;
@@ -395,7 +402,6 @@ const initWhatsAppCroSync = async (io) => {
         clearTimeout(watchdog);
         qrCode = null;
         connectionStatus = 'connected';
-        _consecutive440s = 0;
         _consecutiveGenericFails = 0;
         _lastConnectedAt = Date.now();
         _postConnectRetries = 0;
@@ -409,7 +415,8 @@ const initWhatsAppCroSync = async (io) => {
 
       if (connection === 'close') {
         clearTimeout(watchdog);
-        if (sock) { try { sock.ev.removeAllListeners(); } catch {} sock = null; }
+        try { activeSock.ev.removeAllListeners(); } catch {}
+        sock = null;
         connectionStatus = 'disconnected';
 
         const code = lastDisconnect?.error?.output?.statusCode;
@@ -424,6 +431,8 @@ const initWhatsAppCroSync = async (io) => {
           logger.warn(`[WA CRO Sync] 440 × ${_consecutive440s}`);
           if (_consecutive440s >= 3) {
             _consecutive440s = 0;
+            // The same credentials are being used by another stream.  A fresh
+            // linked-device QR is required; do not keep spinning two sockets.
             _scheduleReinit(2000, true);
           } else {
             _scheduleReinit(6000, false);
