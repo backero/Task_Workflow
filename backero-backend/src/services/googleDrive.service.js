@@ -116,6 +116,16 @@ async function streamFile(fileId, res) {
   });
 }
 
+// Non-streaming counterpart to streamFile — pulls the whole file into memory.
+// Used by callers that need to hand the bytes to a third party (e.g. uploading
+// to Meta's WhatsApp Cloud API) rather than piping directly to an HTTP response.
+async function getFileBuffer(fileId) {
+  const drive = await getDriveClient();
+  const meta = await drive.files.get({ fileId, fields: 'name, mimeType' });
+  const dl = await drive.files.get({ fileId, alt: 'media' }, { responseType: 'arraybuffer' });
+  return { buffer: Buffer.from(dl.data), mimeType: meta.data.mimeType, name: meta.data.name };
+}
+
 async function deleteFile(fileId) {
   if (!fileId) return;
   try {
@@ -189,6 +199,6 @@ async function completeConnect(code) {
 }
 
 module.exports = {
-  hasWriteCredentials, uploadBuffer, streamFile, deleteFile,
+  hasWriteCredentials, uploadBuffer, streamFile, getFileBuffer, deleteFile,
   getConnectUrl, completeConnect, invalidateCache, getConnectionStatus, getAuthorizedClient,
 };

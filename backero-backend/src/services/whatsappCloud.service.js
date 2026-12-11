@@ -14,6 +14,58 @@ function toWhatsAppId(phone) {
   return digits.length === 10 ? `91${digits}` : digits;
 }
 
+// Only used as a direct reply to a verified inbound administrator message.
+// Scheduled outbound communications continue to use approved templates.
+async function sendText(phone, body) {
+  if (!isConfigured()) return false;
+  const to = toWhatsAppId(phone);
+  if (to.length < 11 || to.length > 15) return false;
+  try {
+    const response = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.WHATSAPP_CLOUD_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: String(body).slice(0, 4096) } }),
+    });
+    const json = await response.json();
+    if (!response.ok) {
+      logger.error(`[WhatsApp Cloud] Text reply failed: ${JSON.stringify(json.error || json)}`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    logger.error(`[WhatsApp Cloud] Text reply error: ${error.message}`);
+    return false;
+  }
+}
+
+// Only used as a direct reply to a verified inbound administrator message —
+// sends an already-uploaded media id as a plain document message. Within the
+// 24h customer-service window (i.e. replying to an inbound message) Meta
+// allows free-form media messages, so no approved template is needed here
+// (contrast with sendDailyReportPDF, which is business-initiated and does
+// require one).
+async function sendDocument(phone, { mediaId, filename, caption }) {
+  if (!isConfigured()) return false;
+  const to = toWhatsAppId(phone);
+  if (to.length < 11 || to.length > 15) return false;
+  try {
+    const response = await fetch(`https://graph.facebook.com/${GRAPH_VERSION}/${process.env.WHATSAPP_CLOUD_PHONE_NUMBER_ID}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${process.env.WHATSAPP_CLOUD_ACCESS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'document', document: { id: mediaId, filename, caption: caption ? String(caption).slice(0, 1024) : undefined } }),
+    });
+    const json = await response.json();
+    if (!response.ok) {
+      logger.error(`[WhatsApp Cloud] Document reply failed: ${JSON.stringify(json.error || json)}`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    logger.error(`[WhatsApp Cloud] Document reply error: ${error.message}`);
+    return false;
+  }
+}
+
 // Uploads a document buffer to Meta so it can be referenced (by media id) as a
 // template's dynamic document header. Required before sending daily-report PDFs.
 async function uploadMedia(buffer, filename, mimetype) {
@@ -444,6 +496,8 @@ async function sendDailyReportPDF(phone, pdfBuffer, fileName, date) {
 
 module.exports = {
   isConfigured,
+  sendText,
+  sendDocument,
   sendOTP,
   sendTaskAssigned,
   sendTaskOverdueEmployee,
