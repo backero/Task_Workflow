@@ -5,6 +5,10 @@ const Attendance = require('../models/Attendance');
 const Task = require('../models/Task');
 const Document = require('../models/Document');
 const MarketflowSnapshot = require('../models/MarketflowSnapshot');
+const RawMaterial = require('../models/RawMaterial');
+const Product = require('../models/Product');
+const CatalogProduct = require('../models/CatalogProduct');
+const ProductionOrder = require('../models/ProductionOrder');
 const WhatsAppOperation = require('../models/WhatsAppOperation');
 const whatsappCloud = require('./whatsappCloud.service');
 const localFileStorage = require('./localFileStorage.service');
@@ -174,6 +178,95 @@ async function marketplaceAnswer(text) {
     : `${title} snapshot exists but the order figure wasn't found in it. Updated ${updated}.`;
 }
 
+// Raw materials: a batch is a received lot (quantity/price/expiry); total stock
+// for a material is the sum of its batches. `enableMinStock` opts a material
+// into the low-stock alert — many materials are tracked without a floor.
+async function rawMaterialsAnswer(orgId, text) {
+  const materials = await RawMaterial.find({ organizationId: orgId }).select('name code unit minStockLevel enableMinStock batches').lean();
+  const withStock = materials.map((m) => ({ ...m, totalStock: (m.batches || []).reduce((sum, b) => sum + (b.quantity || 0), 0) }));
+
+  const [named] = resolveMentions(withStock.map((m) => ({ ref: m, nameTokens: significantTokens(m.name) })), text);
+  if (named) {
+    const low = named.enableMinStock && named.totalStock <= named.minStockLevel;
+    return `${named.name} (${named.code}): ${named.totalStock} ${named.unit} in stock${named.enableMinStock ? `, min level ${named.minStockLevel} ${named.unit}` : ''}.${low ? ' ⚠️ Below minimum stock level.' : ''}`;
+  }
+
+  const low = withStock.filter((m) => m.enableMinStock && m.totalStock <= m.minStockLevel);
+  if (!low.length) return `All ${materials.length} raw materials are above their minimum stock level.`;
+  const lines = [`Low-stock raw materials (${low.length} of ${materials.length}):`];
+  for (const m of low.slice(0, 15)) lines.push(`• ${m.name} — ${m.totalStock} ${m.unit} (min ${m.minStockLevel})`);
+  if (low.length > 15) lines.push(`…and ${low.length - 15} more`);
+  return lines.join('\n').slice(0, 4000);
+}
+
+// Finished-goods inventory (the `Product` model, separate from CatalogProduct's
+// per-variant stock used in product development/catalog pricing).
+async function inventoryAnswer(orgId, text) {
+  const products = await Product.find({ organizationId: orgId }).select('name sku unit currentStock minStockLevel reorderPoint').lean();
+
+  const [named] = resolveMentions(products.map((p) => ({ ref: p, nameTokens: significantTokens(p.name) })), text);
+  if (named) {
+    const low = named.currentStock <= named.minStockLevel;
+    return `${named.name} (${named.sku}): ${named.currentStock} ${named.unit} in stock, min level ${named.minStockLevel} ${named.unit}.${low ? ' ⚠️ Low stock.' : ''}`;
+  }
+
+  const low = products.filter((p) => p.currentStock <= p.minStockLevel);
+  if (!low.length) return `All ${products.length} finished products are above their minimum stock level.`;
+  const lines = [`Low-stock inventory (${low.length} of ${products.length}):`];
+  for (const p of low.slice(0, 15)) lines.push(`• ${p.name} — ${p.currentStock} ${p.unit} (min ${p.minStockLevel})`);
+  if (low.length > 15) lines.push(`…and ${low.length - 15} more`);
+  return lines.join('\n').slice(0, 4000);
+}
+
+// Product development = CatalogProduct formulation versions, each independently
+// staged draft → testing → locked → archived. "In development" means the
+// product's active formulation hasn't reached `locked` (production-ready) yet.
+async function productDevelopmentAnswer(orgId, text) {
+  const products = await CatalogProduct.find({ organizationId: orgId }).select('name category formulationVersions').lean();
+  const withStage = products.map((p) => {
+    const versions = p.formulationVersions || [];
+    const active = versions.find((v) => v.status === 'testing') || versions.find((v) => v.status === 'draft') || versions[versions.length - 1];
+    return { name: p.name, category: p.category, stage: active?.status || 'none', versionLabel: active?.versionLabel };
+  });
+
+  const [named] = resolveMentions(withStage.map((p) => ({ ref: p, nameTokens: significantTokens(p.name) })), text);
+  if (named) return `${named.name}: formulation ${named.versionLabel || '—'} is at "${named.stage}" stage.`;
+
+  const inDev = withStage.filter((p) => p.stage === 'draft' || p.stage === 'testing');
+  if (!inDev.length) return `No products currently in development — all ${products.length} catalog products are locked or archived.`;
+  const lines = [`Products in development (${inDev.length} of ${products.length}):`];
+  for (const p of inDev.slice(0, 15)) lines.push(`• ${p.name} (${p.category}) — ${p.stage}`);
+  if (inDev.length > 15) lines.push(`…and ${inDev.length - 15} more`);
+  return lines.join('\n').slice(0, 4000);
+}
+
+// Production orders/batches — the manufacturing pipeline (distinct from
+// marketplace "orders" which are customer sales orders on Amazon/Flipkart/etc).
+async function productionAnswer(orgId, text) {
+  const orders = await ProductionOrder.find({ organizationId: orgId, status: { $ne: 'Cancelled' } })
+    .select('orderNumber batch status plannedQuantity completedQuantity unit finishedProduct')
+    .populate('finishedProduct', 'name')
+    .sort({ createdAt: -1 })
+    .limit(200)
+    .lean();
+  if (!orders.length) return 'No active production orders right now.';
+
+  const byOrderNumber = words(text).match(/\b([a-z]*-?\d{3,})\b/);
+  if (byOrderNumber) {
+    const found = orders.find((o) => words(o.orderNumber).includes(byOrderNumber[1]) || words(o.batch).includes(byOrderNumber[1]));
+    if (found) return `${found.orderNumber} (${found.finishedProduct?.name || 'product'}, batch ${found.batch}): ${found.status} — ${found.completedQuantity}/${found.plannedQuantity} ${found.unit}.`;
+  }
+
+  const active = orders.filter((o) => o.status !== 'Completed');
+  const byStatus = new Map();
+  for (const o of active) byStatus.set(o.status, (byStatus.get(o.status) || 0) + 1);
+  const lines = [`Production: ${active.length} active order${active.length === 1 ? '' : 's'} (${orders.length - active.length} completed, last 200).`];
+  for (const [status, count] of byStatus) lines.push(`• ${status}: ${count}`);
+  for (const o of active.slice(0, 10)) lines.push(`  – ${o.orderNumber} ${o.finishedProduct?.name || ''} (${o.status}, ${o.completedQuantity}/${o.plannedQuantity} ${o.unit})`);
+  if (active.length > 10) lines.push(`  …and ${active.length - 10} more`);
+  return lines.join('\n').slice(0, 4000);
+}
+
 // "Pending" here means not-yet-completed work (Pending / In Progress / Approval
 // Pending), which is how admins actually use the word casually — not the
 // narrower literal Task.status === 'Pending'.
@@ -299,6 +392,13 @@ async function handleAdminOperationsMessage({ org, message, senderPhone, senderN
   if (confirmed) { await reply(senderPhone, confirmed); return true; }
   if (/\b(assign|create|add)\b/.test(words(text)) && /\b(task|report|follow.?up|meeting|remind)/.test(words(text))) { await reply(senderPhone, await prepareTask({ orgId: org._id, operator, phone: senderPhone, message: text, sourceMessageId: message.id })); return true; }
   if ((/\bpending\b/.test(words(text)) && /\btask/.test(words(text))) || /\bworkflow\b/.test(words(text))) { await reply(senderPhone, await pendingTasksAnswer(org._id, text)); return true; }
+  // Production/inventory/raw-material/R&D intents are checked before
+  // marketplace — "production order(s)" would otherwise match marketplace's
+  // \borders\b pattern since that check doesn't know about manufacturing.
+  if (/\b(production|batch|manufactur)/.test(words(text))) { await reply(senderPhone, await productionAnswer(org._id, text)); return true; }
+  if (/\b(raw material|ingredient)/.test(words(text))) { await reply(senderPhone, await rawMaterialsAnswer(org._id, text)); return true; }
+  if (/\b(inventory|finished.?good)/.test(words(text)) || (/\bstock\b/.test(words(text)) && !/\bmaterial/.test(words(text)))) { await reply(senderPhone, await inventoryAnswer(org._id, text)); return true; }
+  if (/\b(product development|formulation|r.?and.?d|research)/.test(words(text))) { await reply(senderPhone, await productDevelopmentAnswer(org._id, text)); return true; }
   // Marketplace is checked before attendance — "latest" contains "late" as a
   // literal substring, so with word-boundary matching alone a query like
   // "Flipkart latest saved data" would still also satisfy \bpresent\b-style
@@ -316,7 +416,7 @@ async function handleAdminOperationsMessage({ org, message, senderPhone, senderN
     if (result) await reply(senderPhone, result);
     return true;
   }
-  await reply(senderPhone, `Hi ${senderName || nameOf(operator)}. I can check today's attendance/late list, marketplace orders, pending tasks per department, send a document from the Document Wallet, and prepare workflow tasks. Actions require CONFIRM <code>.`);
+  await reply(senderPhone, `Hi ${senderName || nameOf(operator)}. I can check today's attendance/late list, marketplace orders, production batches, raw material and finished-goods stock, product development stage, pending tasks per department, send a document from the Document Wallet, and prepare workflow tasks. Actions require CONFIRM <code>.`);
   return true;
 }
 
@@ -347,6 +447,10 @@ module.exports = {
   attendanceAnswer,
   marketplaceAnswer,
   pendingTasksAnswer,
+  rawMaterialsAnswer,
+  inventoryAnswer,
+  productDevelopmentAnswer,
+  productionAnswer,
   documentAnswer,
   prepareTask,
   confirmOperation,
