@@ -62,7 +62,22 @@ const _scheduleReinit = (delayMs = 3000, clearSession = false) => {
 // 9188485758270). Split on ':' first so only the real number's digits remain.
 const jidToDigits = (jid) => String(jid || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
+// WhatsApp wraps normal attachments when disappearing messages, view-once
+// media or document captions are used.  Baileys delivers that outer envelope,
+// so inspect the actual content before deciding whether something is media.
+const unwrapMessage = (message = {}) => {
+  let content = message;
+  const wrapperKeys = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage'];
+  for (let i = 0; i < 6; i += 1) {
+    const wrapper = wrapperKeys.map((key) => content?.[key]).find(Boolean);
+    if (!wrapper?.message) break;
+    content = wrapper.message;
+  }
+  return content || {};
+};
+
 const extractText = (message) => {
+  message = unwrapMessage(message);
   if (!message) return '[Unsupported message type]';
   if (message.conversation) return message.conversation;
   if (message.extendedTextMessage?.text) return message.extendedTextMessage.text;
@@ -76,6 +91,7 @@ const extractText = (message) => {
 };
 
 const getMediaPart = (message = {}) => {
+  message = unwrapMessage(message);
   const kinds = [
     ['image', 'imageMessage'],
     ['video', 'videoMessage'],
