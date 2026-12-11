@@ -43,6 +43,33 @@ Do not change it from this repo.
 
 All data is scoped by `organizationId`.
 
+### Attachment contract
+
+For an image, PDF/document, video, audio, or sticker, Bounce Guard must include
+an attachment object with a browser-safe HTTPS URL. A WhatsApp/Meta `mediaId`
+by itself is not displayable in the Backero browser.
+
+```json
+{
+  "op": "message",
+  "id": "wamid...",
+  "type": "image",
+  "mediaId": "meta-media-id",
+  "media": {
+    "url": "https://<bounce-guard>/media/<signed-id>",
+    "thumbnailUrl": "https://<bounce-guard>/media/<signed-thumb>",
+    "mimeType": "image/jpeg",
+    "fileName": "photo.jpg",
+    "caption": "Optional caption",
+    "size": 123456
+  }
+}
+```
+
+The URL must not expose Meta access tokens. Bounce Guard should store or proxy
+the media and issue a signed/short-lived URL. Backero stores only this safe URL
+and renders an image preview or a download/open card for other attachments.
+
 ## Server settings (`backero-backend/.env` on the droplet)
 ```
 BOUNCE_GUARD_SECRET=<same value as WORKFLOW_CHATS_SECRET in /opt/bounce-guard/.env>

@@ -17,6 +17,17 @@ const WaChatMessageSchema = new mongoose.Schema(
     type: { type: String, default: 'text' },
     body: String,
     mediaId: String,
+    // Bounce Guard downloads/retains WhatsApp attachments and supplies a
+    // signed, browser-safe URL. `mediaId` alone is a Meta-internal reference
+    // and cannot be displayed by the Backero frontend.
+    media: {
+      url: String,
+      thumbnailUrl: String,
+      mimeType: String,
+      fileName: String,
+      caption: String,
+      size: Number,
+    },
     sentAt: { type: Date, required: true },
     status: String,                                  // sent | delivered | read | failed | edited | deleted
     source: { type: String, enum: ['live', 'app', 'history'], default: 'live' }

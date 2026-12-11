@@ -19,6 +19,23 @@ const { sendError } = require('../utils/helpers');
 const READ_PERMISSION = 'whatsapp_chats:read';
 const STATUS_LOCKED = ['edited', 'deleted'];
 const digits = (v) => String(v ?? '').replace(/\D/g, '');
+const safeMediaUrl = (value) => {
+  const url = String(value || '').trim();
+  return /^https:\/\//i.test(url) && url.length <= 2048 ? url : undefined;
+};
+const mediaFromOp = (o) => {
+  const supplied = o.media && typeof o.media === 'object' ? o.media : {};
+  const url = safeMediaUrl(supplied.url || o.mediaUrl);
+  const thumbnailUrl = safeMediaUrl(supplied.thumbnailUrl || o.thumbnailUrl);
+  if (!url && !thumbnailUrl) return undefined;
+  return {
+    url, thumbnailUrl,
+    mimeType: String(supplied.mimeType || o.mediaMimeType || '').slice(0, 120) || undefined,
+    fileName: String(supplied.fileName || o.fileName || '').slice(0, 255) || undefined,
+    caption: String(supplied.caption || o.caption || '').slice(0, 4000) || undefined,
+    size: Number.isFinite(Number(supplied.size ?? o.mediaSize)) ? Number(supplied.size ?? o.mediaSize) : undefined,
+  };
+};
 
 const canReadChats = (user) =>
   (ROLE_HIERARCHY[user?.role] || 0) >= ROLE_HIERARCHY.manager || (user?.permissions || []).includes(READ_PERMISSION);
@@ -49,6 +66,7 @@ router.post('/ingest', authenticateBounceGuard, async (req, res, next) => {
     let applied = 0;
     for (const o of ops) {
       if (o.op === 'message' && o.id && digits(o.business) && digits(o.contact)) {
+        const media = mediaFromOp(o);
         const r = await WaChatMessage.updateOne(
           { organizationId, waMessageId: String(o.id) },
           {
@@ -59,6 +77,7 @@ router.post('/ingest', authenticateBounceGuard, async (req, res, next) => {
               type: String(o.type || 'text').slice(0, 40),
               body: String(o.body ?? '').slice(0, 10000),
               mediaId: o.mediaId ? String(o.mediaId) : undefined,
+              media,
               sentAt: new Date((Number(o.ts) || Date.now() / 1000) * 1000),
               status: o.status ? String(o.status) : undefined,
               source: ['live', 'app', 'history'].includes(o.source) ? o.source : 'live',
@@ -66,6 +85,15 @@ router.post('/ingest', authenticateBounceGuard, async (req, res, next) => {
           },
           { upsert: true }
         );
+        // A queued message may be delivered before Bounce Guard has finished
+        // downloading its attachment. A later retry can safely enrich the
+        // existing message with the display URL without changing its content.
+        if (media) {
+          await WaChatMessage.updateOne(
+            { organizationId, waMessageId: String(o.id) },
+            { $set: { media, ...(o.mediaId ? { mediaId: String(o.mediaId) } : {}) } }
+          );
+        }
         applied += r.upsertedCount;
       } else if (o.op === 'status' && o.id && o.status) {
         const r = await WaChatMessage.updateOne(
@@ -182,7 +210,7 @@ router.get('/threads/:business/:contact', async (req, res, next) => {
       WaChatMessage.find({ organizationId: req.orgId, business, contact })
         .sort({ sentAt: 1, _id: 1 })
         .limit(2000)
-        .select('waMessageId direction type body mediaId sentAt status source')
+        .select('waMessageId direction type body mediaId media sentAt status source')
         .lean(),
       WaChatContact.findOne({ organizationId: req.orgId, business, contact }).select('name').lean(),
     ]);
@@ -220,7 +248,7 @@ async function loadLeadChat(req) {
     ? await WaChatMessage.find({ organizationId: req.orgId, contact: { $in: contacts } })
       .sort({ sentAt: 1, _id: 1 })
       .limit(3000)
-      .select('waMessageId business contact direction type body mediaId sentAt status source')
+      .select('waMessageId business contact direction type body mediaId media sentAt status source')
       .lean()
     : [];
   return { lead, contacts, messages };

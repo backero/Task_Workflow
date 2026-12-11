@@ -1,12 +1,29 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { format, isToday } from 'date-fns';
-import { MessageCircle, Phone, ArrowLeft, Image as ImageIcon } from 'lucide-react';
+import { MessageCircle, Phone, ArrowLeft, Image as ImageIcon, FileText, Download, ExternalLink, Volume2 } from 'lucide-react';
 import { Button, Card, Empty, Grid, Input, Result, Select, Space, Spin, Tag, Typography } from 'antd';
 import api from '../../api/axios';
 import { usePermissions } from '../../store/usePermissions';
 
 const { Title, Text } = Typography;
+
+function Attachment({ message }) {
+  const media = message.media || {};
+  const url = media.url;
+  const mime = String(media.mimeType || '');
+  const image = mime.startsWith('image/') || message.type === 'image' || message.type === 'sticker';
+  const video = mime.startsWith('video/') || message.type === 'video';
+  const audio = mime.startsWith('audio/') || message.type === 'audio';
+  const name = media.fileName || (image ? 'Image' : message.type === 'document' ? 'Document' : 'Attachment');
+
+  if (!message.mediaId && !url) return null;
+  if (!url) return <div style={{ display: 'flex', gap: 7, alignItems: 'center', marginBottom: 5, color: '#6b7280', fontSize: 12 }}><ImageIcon size={15} /> Attachment captured, but its file is not available from the sync yet.</div>;
+  if (image) return <a href={url} target="_blank" rel="noopener noreferrer" title="Open image"><img src={media.thumbnailUrl || url} alt={media.caption || name} style={{ display: 'block', width: '100%', maxWidth: 330, maxHeight: 320, objectFit: 'cover', borderRadius: 7, marginBottom: 6 }} /></a>;
+  if (video) return <video controls preload="metadata" src={url} style={{ display: 'block', width: '100%', maxWidth: 360, borderRadius: 7, marginBottom: 6 }}><track kind="captions" /></video>;
+  if (audio) return <div style={{ marginBottom: 6 }}><Volume2 size={15} style={{ verticalAlign: -3, marginRight: 6 }} /><audio controls preload="metadata" src={url}><track kind="captions" /></audio></div>;
+  return <a href={url} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 200, padding: 9, marginBottom: 6, color: '#1f2937', textDecoration: 'none', background: 'rgba(255,255,255,.54)', border: '1px solid rgba(0,0,0,.1)', borderRadius: 7 }}><FileText size={23} color="#d84a3b" /><span style={{ minWidth: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span><Download size={15} /><ExternalLink size={14} /></a>;
+}
 
 // Customer WhatsApp chats copied from the business numbers by Bounce Guard
 // (incoming messages, replies typed in the WhatsApp Business app, and the
@@ -143,8 +160,8 @@ export default function WhatsAppChats() {
                       fontStyle: m.status === 'deleted' ? 'italic' : undefined, opacity: m.status === 'deleted' ? 0.7 : 1,
                     }}
                   >
-                    {m.mediaId && <ImageIcon size={14} style={{ marginRight: 4, verticalAlign: -2 }} />}
-                    {m.body}
+                    <Attachment message={m} />
+                    {m.body || m.media?.caption || (!m.mediaId ? '' : `[${m.type || 'attachment'}]`)}
                     <div style={{ fontSize: 11, color: '#6b7280', textAlign: 'right', marginTop: 2 }}>{meta}</div>
                   </div>
                 );
