@@ -2,6 +2,7 @@ const Lead = require('../models/Lead');
 const Organization = require('../models/Organization');
 const { LEAD_STATUS, LEAD_SOURCES } = require('../utils/constants');
 const logger = require('../utils/logger');
+const { handleAdminOperationsMessage } = require('./whatsappOperationsAgent.service');
 
 // WhatsApp Cloud API sends non-text message types (image, audio, document, ...)
 // without a `text.body` — turn those into a readable placeholder instead of dropping them.
@@ -52,6 +53,18 @@ async function processInboundMessage({ message, senderName }) {
 
   const text = extractText(message);
   const happenedAt = message.timestamp ? new Date(Number(message.timestamp) * 1000) : new Date();
+
+  // Operations messages are accepted only from an explicit admin-number
+  // allowlist. They must not be recorded as CRM leads.
+  console.log('>>> DIAG before handleAdminOperationsMessage, cleanPhone=', cleanPhone);
+  let adminHandled = false;
+  try {
+    adminHandled = await handleAdminOperationsMessage({ org, message, senderPhone: cleanPhone, senderName });
+  } catch (e) {
+    console.log('>>> DIAG handleAdminOperationsMessage THREW:', e && e.stack);
+  }
+  console.log('>>> DIAG handleAdminOperationsMessage result=', adminHandled);
+  if (adminHandled) return;
 
   const logEntry = {
     type: 'whatsapp',
