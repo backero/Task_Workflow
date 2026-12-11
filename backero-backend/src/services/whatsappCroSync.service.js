@@ -429,14 +429,11 @@ const initWhatsAppCroSync = async (io) => {
         if (code === DisconnectReason.connectionReplaced) {
           _consecutive440s++;
           logger.warn(`[WA CRO Sync] 440 × ${_consecutive440s}`);
-          if (_consecutive440s >= 3) {
-            _consecutive440s = 0;
-            // The same credentials are being used by another stream.  A fresh
-            // linked-device QR is required; do not keep spinning two sockets.
-            _scheduleReinit(2000, true);
-          } else {
-            _scheduleReinit(6000, false);
-          }
+          // 440 means WhatsApp has replaced this stream. Retrying the same
+          // credentials creates an endless reconnect loop; instead discard
+          // that invalid session immediately and show one fresh QR.
+          _consecutive440s = 0;
+          _scheduleReinit(2000, true);
         } else if (code === DisconnectReason.loggedOut) {
           logger.warn('[WA CRO Sync] Logged out (401) — clearing session for fresh QR');
           _scheduleReinit(3000, true);
