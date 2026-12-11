@@ -10,6 +10,7 @@ const Lead = require('../models/Lead');
 const ProductionQuery = require('../models/ProductionQuery');
 const WaChatSummary = require('../models/WaChatSummary');
 const { summarizeWhatsAppChat } = require('../utils/groq');
+const { uploadBuffer } = require('../utils/cloudinary');
 
 const SESSION_ID = 'cro';
 const CRO_BUSINESS_NUMBER = (process.env.CRO_WHATSAPP_NUMBER || '918903790400').replace(/\D/g, '');
@@ -25,6 +26,11 @@ let _consecutive440s = 0;
 let _lastConnectedAt = 0;
 let _postConnectRetries = 0;
 let _consecutiveGenericFails = 0;
+
+// Kept outside `persistMessage` because Baileys loads lazily when the CRO
+// connector starts.  It is set during init and lets us download the encrypted
+// attachment while the linked-device session is still available.
+let downloadCroMedia = null;
 
 const _closeSock = () => {
   if (!sock) return;
@@ -65,6 +71,58 @@ const extractText = (message) => {
   return '[Unsupported message type]';
 };
 
+const getMediaPart = (message = {}) => {
+  const kinds = [
+    ['image', 'imageMessage'],
+    ['video', 'videoMessage'],
+    ['document', 'documentMessage'],
+    ['audio', 'audioMessage'],
+    ['sticker', 'stickerMessage'],
+  ];
+  for (const [type, key] of kinds) {
+    if (message[key]) return { type, part: message[key] };
+  }
+  return null;
+};
+
+const safeFileName = (name, type, mimeType) => {
+  if (name) return String(name).replace(/[\\/:*?"<>|]/g, '_').slice(0, 180);
+  const ext = ({
+    'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4',
+    'application/pdf': 'pdf', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3',
+  })[mimeType] || 'bin';
+  return `whatsapp-${type}.${ext}`;
+};
+
+async function mirrorMedia(msg) {
+  const found = getMediaPart(msg.message);
+  if (!found || !downloadCroMedia) return undefined;
+  const { type, part } = found;
+  const mimeType = String(part.mimetype || (type === 'sticker' ? 'image/webp' : 'application/octet-stream')).split(';')[0];
+  const fileName = safeFileName(part.fileName, type, mimeType);
+  try {
+    const buffer = await downloadCroMedia(msg, 'buffer', {}, { reuploadRequest: sock?.updateMediaMessage });
+    if (!buffer?.length) throw new Error('empty attachment');
+    // Keep documents private (the returned Cloudinary URL is signed); images,
+    // videos and audio use normal browser-safe delivery for in-app previews.
+    const resourceType = type === 'image' || type === 'sticker' ? 'image' : type === 'video' || type === 'audio' ? 'video' : 'raw';
+    const uploaded = await uploadBuffer(buffer, {
+      folder: 'backero/whatsapp-cro', resourceType, filename: fileName,
+      authenticated: type === 'document',
+    });
+    return {
+      url: uploaded.secure_url,
+      mimeType,
+      fileName,
+      caption: String(part.caption || '').slice(0, 4000) || undefined,
+      size: buffer.length,
+    };
+  } catch (err) {
+    logger.warn(`[WA CRO Sync] Media mirror failed for ${msg.key?.id}: ${err.message}`);
+    return undefined;
+  }
+}
+
 async function persistMessage(msg, source = 'live') {
   if (!msg.message) return; // reaction/protocol-only entries carry no content
   let remoteJid = msg.key?.remoteJid;
@@ -98,7 +156,9 @@ async function persistMessage(msg, source = 'live') {
   const direction = msg.key.fromMe ? 'out' : 'in';
   const body = extractText(msg.message);
   const sentAt = msg.messageTimestamp ? new Date(Number(msg.messageTimestamp) * 1000) : new Date();
-  const isMedia = /^\[(Image|Video|Document|Voice message|Audio|Sticker)/.test(body);
+  const foundMedia = getMediaPart(msg.message);
+  const media = await mirrorMedia(msg);
+  const isMedia = !!foundMedia;
 
   try {
     await WaChatMessage.updateOne(
@@ -112,6 +172,7 @@ async function persistMessage(msg, source = 'live') {
           direction,
           type: isMedia ? 'media' : 'text',
           body,
+          ...(media ? { media } : {}),
           sentAt,
           source,
         },
@@ -259,6 +320,7 @@ const initWhatsAppCroSync = async (io) => {
     const baileys = await import('@whiskeysockets/baileys');
     const makeWASocket = baileys.default ?? baileys.makeWASocket;
     const { DisconnectReason, fetchLatestBaileysVersion } = baileys;
+    downloadCroMedia = baileys.downloadMediaMessage;
 
     const { state, saveCreds } = await useMongoAuthState(baileys, SESSION_ID);
 
