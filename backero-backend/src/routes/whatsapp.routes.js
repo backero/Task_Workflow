@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const crypto = require('crypto');
 const QRCode = require('qrcode');
 const { authenticate } = require('../middleware/auth.middleware');
 const { authorizeAdminOrAbove } = require('../middleware/role.middleware');
@@ -6,6 +7,7 @@ const { asyncHandler, sendSuccess } = require('../utils/helpers');
 const { getStatus, getQRCode, isConnected, reinitWhatsApp, sendTaskAssigned, getJoinedGroups, joinGroupViaLink, getDebugInfo, sendGroupMessage, sendTaskOverdueGroup } = require('../services/whatsapp.service');
 const { runDailyReport, runOverdueTaskCheck } = require('../services/automation.service');
 const { handleInboundWhatsAppWebhook } = require('../services/whatsappInbound.service');
+const { getAgentStatus } = require('../services/whatsappOperationsAgent.service');
 const croSync = require('../services/whatsappCroSync.service');
 const Task = require('../models/Task');
 const User = require('../models/User');
@@ -33,8 +35,21 @@ router.get('/webhook', (req, res) => {
 // POST /api/whatsapp/webhook — inbound messages (and delivery/read status events,
 // which are ignored). Always ack fast with 200 — Meta retries on non-2xx/timeout.
 router.post('/webhook', (req, res) => {
+  logger.info(`[WA Operations] DIAG: POST /webhook hit, contentType="${req.get('content-type')}" rawBodyLen=${req.rawBody ? req.rawBody.length : 'undefined'} bodyKeys=${JSON.stringify(Object.keys(req.body || {}))} hasSignature=${!!req.get('x-hub-signature-256')}`);
+  // Verify every Meta event when an App Secret is configured. Keeping this
+  // optional in local development allows the webhook payload simulator to run,
+  // while production rejects forged requests before any agent logic runs.
+  if (process.env.WHATSAPP_CLOUD_APP_SECRET) {
+    const received = req.get('x-hub-signature-256') || '';
+    const expected = `sha256=${crypto.createHmac('sha256', process.env.WHATSAPP_CLOUD_APP_SECRET).update(req.rawBody || '').digest('hex')}`;
+    const valid = received.length === expected.length && crypto.timingSafeEqual(Buffer.from(received), Buffer.from(expected));
+    if (!valid) {
+      logger.warn(`[WhatsApp Webhook] Rejected event with invalid Meta signature (received="${received}" expected="${expected}")`);
+      return res.sendStatus(401);
+    }
+  }
   res.sendStatus(200);
-  handleInboundWhatsAppWebhook(req.body).catch((err) => logger.error(`[WhatsApp Webhook] ${err.message}`));
+  handleInboundWhatsAppWebhook(req.body).catch((err) => logger.error(`[WhatsApp Webhook] ${err.message} ${err.stack}`));
 });
 
 // ── Public endpoints — no auth needed (only for initial WA setup) ─────────────
@@ -199,6 +214,15 @@ router.use(authenticate, authorizeAdminOrAbove);
 router.post('/cro/reconnect', asyncHandler(async (req, res) => {
   croSync.reinitCroSync().catch(() => {});
   sendSuccess(res, {}, 'CRO WhatsApp sync reinitialising — scan new QR at /api/whatsapp/cro/setup in 5 seconds');
+}));
+
+// GET /api/whatsapp/operations-agent/status — admin-only health/status for
+// the WhatsApp Operations Agent: whether Cloud API credentials and signature
+// verification are configured, how many admin numbers are allowlisted, and
+// the last 10 confirm/cancel/task-create operations for audit visibility.
+// Never returns tokens/secrets — only booleans for whether they're set.
+router.get('/operations-agent/status', asyncHandler(async (req, res) => {
+  sendSuccess(res, await getAgentStatus());
 }));
 
 // GET /api/whatsapp/status
