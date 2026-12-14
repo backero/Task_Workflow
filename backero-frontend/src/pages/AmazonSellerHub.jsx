@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Col, Empty, Input, Row, Segmented, Select, Skeleton, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
-import { ApiOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons';
+import { ApiOutlined, ReloadOutlined, SearchOutlined, CalendarOutlined } from '@ant-design/icons';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../api/axios';
 
@@ -161,6 +161,89 @@ function ConnectionCard() {
   </Empty></Card>;
 }
 
+function HistoryView({ historyData, loading, error, days, onDaysChange }) {
+  if (!historyData?.data?.length) {
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No historical data available yet. Data is captured once per day." />;
+  }
+
+  const data = historyData.data || [];
+  const rows = data.map((point, idx) => ({
+    key: idx,
+    date: point.date,
+    orders: point.data?.orders_today,
+    revenue: point.data?.revenue,
+    sessions: point.data?.sessions,
+    pageViews: point.data?.page_views,
+  }));
+
+  const columns = [
+    { title: 'Date', dataIndex: 'date', width: 120, render: (text) => text },
+    { title: 'Orders', dataIndex: 'orders', width: 100, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
+    { title: 'Revenue', dataIndex: 'revenue', width: 140, align: 'right', render: (value) => value ? money(value) : '—' },
+    { title: 'Sessions', dataIndex: 'sessions', width: 100, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
+    { title: 'Page views', dataIndex: 'pageViews', width: 110, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
+  ];
+
+  return <Space direction="vertical" size={16} style={{ width: '100%' }}>
+    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+      <CalendarOutlined style={{ fontSize: 18, color: '#ff9900' }} />
+      <Select value={days} onChange={onDaysChange} style={{ width: 150 }}>
+        <Select.Option value={1}>Yesterday only</Select.Option>
+        <Select.Option value={7}>Last 7 days</Select.Option>
+        <Select.Option value={30}>Last 30 days</Select.Option>
+      </Select>
+    </div>
+
+    {data.length > 0 && (
+      <Row gutter={[16, 16]}>
+        <Col xs={24} sm={12} lg={6}>
+          <Card size="small">
+            <Statistic
+              title="Latest orders"
+              value={data[0].data?.orders_today}
+              prefix="📦"
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card size="small">
+            <Statistic
+              title="Latest revenue"
+              value={data[0].data?.revenue}
+              prefix="₹"
+              precision={0}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card size="small">
+            <Statistic
+              title="Avg orders"
+              value={data.reduce((sum, d) => sum + (d.data?.orders_today || 0), 0) / data.length}
+              precision={1}
+            />
+          </Card>
+        </Col>
+        <Col xs={24} sm={12} lg={6}>
+          <Card size="small">
+            <Statistic
+              title="Total revenue"
+              value={data.reduce((sum, d) => sum + (d.data?.revenue || 0), 0)}
+              prefix="₹"
+              precision={0}
+            />
+          </Card>
+        </Col>
+      </Row>
+    )}
+
+    <Card title="Daily breakdown" loading={loading}>
+      {error && <Alert type="error" showIcon message="Failed to load history" description={error} />}
+      {!error && <Table size="small" dataSource={rows} columns={columns} pagination={false} />}
+    </Card>
+  </Space>;
+}
+
 export default function AmazonSellerHub() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -172,6 +255,10 @@ export default function AmazonSellerHub() {
   const [trendLoading, setTrendLoading] = useState(false);
   const [trendError, setTrendError] = useState(null);
   const [trendMetrics, setTrendMetrics] = useState([]);
+  const [historyData, setHistoryData] = useState(null);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(null);
+  const [historyDays, setHistoryDays] = useState(7);
   const request = useRef(null);
   const load = useCallback(async () => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller; setLoading(true);
@@ -193,6 +280,24 @@ export default function AmazonSellerHub() {
     finally { setTrendLoading(false); }
   }, [trendDays]);
   useEffect(() => { if (activeTab === 'trends') loadTrends(trendDays); }, [activeTab, trendDays, loadTrends]);
+
+  const loadHistory = useCallback(async (days = historyDays) => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const response = await api.get('/marketflow/history/amazon', { params: { days } });
+      setHistoryData(response.data);
+    } catch (err) {
+      setHistoryError(err.response?.data?.message || 'Failed to load history. Please try again.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyDays]);
+
+  useEffect(() => {
+    if (activeTab === 'history') loadHistory(historyDays);
+  }, [activeTab, historyDays, loadHistory]);
+
   const orders = data?.orders || []; const listings = data?.listings || []; const asinPerformance = data?.asinPerformance || {};
   const asinRows = asinPerformance.rows || [];
   const asinPeriod = (asinPerformance.range || []).join(' to ');
@@ -202,6 +307,7 @@ export default function AmazonSellerHub() {
   const setSelectedTrendMetrics = (keys) => setTrendMetrics(keys.slice(-2));
   const items = data ? [
     { key: 'overview', label: 'Overview', children: <><Alert type="info" showIcon style={{ marginBottom: 20 }} message={captureLabel} description={captureDescription} /><BusinessReportSummary rows={data.salesTrafficByDate} /><InventorySummary summary={data.inventorySummary} /><MetricSection heading="Account operations" metrics={data.metrics?.account} /><MetricSection heading="Sales" metrics={data.metrics?.sales} /><MetricSection heading="Order summary" metrics={data.metrics?.orders} /><MetricSection heading="Listing status" metrics={data.metrics?.listing_status} /><MetricSection heading="Finance & customer feedback" metrics={{ ...(data.metrics?.finance || {}), ...(data.metrics?.customer || {}) }} /><MetricSection heading="Seller performance (STEP)" metrics={data.metrics?.step} /></> },
+    { key: 'history', label: 'Yesterday & History', children: <HistoryView historyData={historyData} loading={historyLoading} error={historyError} days={historyDays} onDaysChange={setHistoryDays} /> },
     { key: 'orders', label: 'Orders', children: <CapturedTable heading="Recent orders" rows={orders} columns={orderColumns} coverage={data.coverage?.orders} searchFields={['order_id', 'status', 'fulfillment_channel']} /> },
     { key: 'listings', label: 'Listings & inventory', children: <CapturedTable heading="Listings" rows={listings} columns={listingColumns} coverage={data.coverage?.listings} searchFields={['sku', 'title', 'asin']} /> },
     { key: 'performance', label: 'Product performance', children: <CapturedTable heading="ASIN performance" rows={asinRows} columns={asinPerformanceColumns} coverage={{ capturedAt: asinPerformance.capturedAt, period: asinPeriod || undefined, status: asinRows.length ? 'ok' : 'partial', detail: 'Amazon shows these values for the selected Business Reports date range. They are period totals, not daily figures.' }} searchFields={['sku', 'title', 'childAsin', 'parentAsin']} /> },
