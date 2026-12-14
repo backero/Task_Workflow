@@ -168,6 +168,7 @@ export default function FlipkartSellerHub() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(null);
   const [historyDays, setHistoryDays] = useState(7);
+  const [forceSyncLoading, setForceSyncLoading] = useState(false);
   const request = useRef(null);
 
   const fetchData = useCallback(async () => {
@@ -212,6 +213,18 @@ export default function FlipkartSellerHub() {
   useEffect(() => {
     if (activeTab === 'history') loadHistory();
   }, [activeTab, historyDays, loadHistory]);
+
+  const forceSync = useCallback(async () => {
+    setForceSyncLoading(true);
+    try {
+      await api.post('/marketflow/flipkart/force-sync');
+      setTimeout(() => fetchData(), 1000);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Force sync failed. Please try again.');
+    } finally {
+      setForceSyncLoading(false);
+    }
+  }, [fetchData]);
 
   const metrics = data?.metrics || {};
   const read = (area, key) => metrics[area]?.[key]?.value;
@@ -274,7 +287,7 @@ export default function FlipkartSellerHub() {
           <Title level={3} style={{ margin: '0 0 6px' }}>Flipkart Seller Hub</Title>
           <Text type="secondary">Your seller data, brought into Backero.</Text>
         </div>
-        <Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Refresh saved data</Button>
+        <Space><Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Refresh saved data</Button><Button loading={forceSyncLoading} onClick={forceSync}>Force Sync & Re-login</Button></Space>
       </div>
 
       {error && <Alert type="error" showIcon message="Unable to load Flipkart data" description={error} action={<Button size="small" onClick={fetchData}>Retry</Button>} style={{ marginBottom: 20 }} />}

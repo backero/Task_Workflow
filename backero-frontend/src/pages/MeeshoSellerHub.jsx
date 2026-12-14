@@ -143,6 +143,7 @@ export default function MeeshoSellerHub() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(null);
   const [historyDays, setHistoryDays] = useState(7);
+  const [forceSyncLoading, setForceSyncLoading] = useState(false);
   const request = useRef(null);
   const fetchData = useCallback(async () => {
     request.current?.abort();
@@ -183,6 +184,18 @@ export default function MeeshoSellerHub() {
   useEffect(() => {
     if (activeTab === 'history') loadHistory();
   }, [activeTab, historyDays, loadHistory]);
+
+  const forceSync = useCallback(async () => {
+    setForceSyncLoading(true);
+    try {
+      await api.post('/marketflow/meesho/force-sync');
+      setTimeout(() => fetchData(), 1000);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Force sync failed. Please try again.');
+    } finally {
+      setForceSyncLoading(false);
+    }
+  }, [fetchData]);
 
   const metrics = data?.metrics || {};
   const read = (key) => metrics.business_overview?.[key]?.value;
@@ -245,7 +258,7 @@ export default function MeeshoSellerHub() {
         <Title level={3} style={{ margin: '0 0 6px' }}>Meesho Supplier Panel</Title>
         <Text type="secondary">Your supplier data, brought into Backero.</Text>
       </div>
-      <Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Refresh saved data</Button>
+      <Space><Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Refresh saved data</Button><Button loading={forceSyncLoading} onClick={forceSync}>Force Sync & Re-login</Button></Space>
     </div>
     {error && <Alert type="error" showIcon message="Unable to load Meesho data" description={error} action={<Button size="small" onClick={fetchData}>Retry</Button>} style={{ marginBottom: 20 }} />}
     {loading && !data && <Card><Skeleton active paragraph={{ rows: 8 }} /></Card>}

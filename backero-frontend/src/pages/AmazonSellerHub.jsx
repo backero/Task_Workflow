@@ -259,6 +259,7 @@ export default function AmazonSellerHub() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(null);
   const [historyDays, setHistoryDays] = useState(7);
+  const [forceSyncLoading, setForceSyncLoading] = useState(false);
   const request = useRef(null);
   const load = useCallback(async () => {
     request.current?.abort(); const controller = new AbortController(); request.current = controller; setLoading(true);
@@ -298,6 +299,18 @@ export default function AmazonSellerHub() {
     if (activeTab === 'history') loadHistory(historyDays);
   }, [activeTab, historyDays, loadHistory]);
 
+  const forceSync = useCallback(async () => {
+    setForceSyncLoading(true);
+    try {
+      await api.post('/marketflow/amazon/force-sync');
+      setTimeout(() => load(), 1000);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Force sync failed. Please try again.');
+    } finally {
+      setForceSyncLoading(false);
+    }
+  }, [load]);
+
   const orders = data?.orders || []; const listings = data?.listings || []; const asinPerformance = data?.asinPerformance || {};
   const asinRows = asinPerformance.rows || [];
   const asinPeriod = (asinPerformance.range || []).join(' to ');
@@ -314,7 +327,7 @@ export default function AmazonSellerHub() {
     { key: 'trends', label: 'Historical trends', children: <HistoricalTrends result={trendData} loading={trendLoading} error={trendError} days={trendDays} onDaysChange={setTrendDays} metricKeys={trendMetrics} onMetricKeysChange={setSelectedTrendMetrics} onRetry={() => loadTrends(trendDays)} /> },
   ] : [];
   return <main style={{ maxWidth: 1600, margin: '0 auto', minWidth: 0 }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}><div><Space size={8} style={{ marginBottom: 8 }}><ApiOutlined style={{ color: '#ff9900' }} /><Text type="secondary" style={{ letterSpacing: 1, fontSize: 11 }}>MARKETPLACE / AMAZON</Text></Space><Title level={3} style={{ margin: '0 0 6px' }}>Amazon Seller Central</Title><Text type="secondary">Your Amazon seller data, brought into Backero through {browserCapture ? 'the authenticated local collector' : 'SP-API'}.</Text></div><Button icon={<ReloadOutlined />} loading={loading} onClick={load}>Refresh saved data</Button></div>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}><div><Space size={8} style={{ marginBottom: 8 }}><ApiOutlined style={{ color: '#ff9900' }} /><Text type="secondary" style={{ letterSpacing: 1, fontSize: 11 }}>MARKETPLACE / AMAZON</Text></Space><Title level={3} style={{ margin: '0 0 6px' }}>Amazon Seller Central</Title><Text type="secondary">Your Amazon seller data, brought into Backero through {browserCapture ? 'the authenticated local collector' : 'SP-API'}.</Text></div><Space><Button icon={<ReloadOutlined />} loading={loading} onClick={load}>Refresh saved data</Button><Button loading={forceSyncLoading} onClick={forceSync}>Force Sync & Re-login</Button></Space></div>
     {error && <Alert type="error" showIcon message="Unable to load Amazon data" description={error} action={<Button size="small" onClick={load}>Retry</Button>} style={{ marginBottom: 20 }} />}
     {loading && !data && !connectionRequired && <Card><Skeleton active paragraph={{ rows: 7 }} /></Card>}
     {connectionRequired && !loading && <ConnectionCard />}
