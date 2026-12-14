@@ -13,6 +13,7 @@ const Lead = require('../models/Lead');
 const Invoice = require('../models/Invoice');
 const LeaveRequest = require('../models/LeaveRequest');
 const TaskApproval = require('../models/TaskApproval');
+const marketflowHistory = require('./marketflowHistory.service');
 const WhatsAppOperation = require('../models/WhatsAppOperation');
 const whatsappCloud = require('./whatsappCloud.service');
 const localFileStorage = require('./localFileStorage.service');
@@ -363,6 +364,48 @@ async function taskApprovalsAnswer(orgId, text) {
   return lines.join('\n').slice(0, 4000);
 }
 
+// Marketplace historical data — yesterday or last N days.
+async function marketplaceHistoryAnswer(text) {
+  try {
+    const days = /\b(yesterday|last\s+day)\b/.test(words(text)) ? 1 : (/\blast\s+(\d+)\s+days?\b/.exec(words(text))?.[1] || 7);
+    const platform = ['amazon', 'flipkart', 'meesho', 'snapdeal'].find((p) => words(text).includes(p)) || 'amazon';
+
+    const snapshots = await marketflowHistory.lastNDays(platform, parseInt(days));
+    if (!snapshots.length) return `No data available for ${platform} in the last ${days} day${days === 1 ? '' : 's'}.`;
+
+    const lines = [`${platform.toUpperCase()} last ${days} day${days === 1 ? '' : 's'}:`];
+
+    for (const snap of snapshots.slice(0, 10)) {
+      const data = snap.data || {};
+      let summary = `${snap.date}`;
+
+      // Platform-specific field extraction
+      if (platform === 'amazon') {
+        if (data.orders_today !== undefined) summary += ` — ${data.orders_today} orders`;
+        if (data.revenue !== undefined) summary += `, ${inr(data.revenue)} revenue`;
+      } else if (platform === 'meesho') {
+        if (data.kpis?.orders_7d !== undefined) summary += ` — ${data.kpis.orders_7d} orders (7d)`;
+        if (data.kpis?.revenue !== undefined) summary += `, ${inr(data.kpis.revenue)} revenue`;
+      } else if (platform === 'snapdeal') {
+        if (data.panel?.orders_booked !== undefined) summary += ` — ${data.panel.orders_booked} booked`;
+        if (data.panel?.orders_processed !== undefined) summary += `, ${data.panel.orders_processed} processed`;
+      } else if (platform === 'flipkart') {
+        if (data.orders !== undefined) summary += ` — ${data.orders} orders`;
+        if (data.revenue !== undefined) summary += `, ${inr(data.revenue)} revenue`;
+      }
+
+      lines.push(summary);
+    }
+
+    if (snapshots.length > 10) lines.push(`…and ${snapshots.length - 10} more days`);
+
+    return lines.join('\n').slice(0, 4000);
+  } catch (err) {
+    logger.error('[WA Operations] Marketplace history query failed:', err);
+    return `Could not retrieve ${text.includes('amazon') ? 'Amazon' : 'marketplace'} history. Try again later.`;
+  }
+}
+
 // "Pending" here means not-yet-completed work (Pending / In Progress / Approval
 // Pending), which is how admins actually use the word casually — not the
 // narrower literal Task.status === 'Pending'.
@@ -488,6 +531,12 @@ async function handleAdminOperationsMessage({ org, message, senderPhone, senderN
   if (confirmed) { await reply(senderPhone, confirmed); return true; }
   if (/\b(assign|create|add)\b/.test(words(text)) && /\b(task|report|follow.?up|meeting|remind)/.test(words(text))) { await reply(senderPhone, await prepareTask({ orgId: org._id, operator, phone: senderPhone, message: text, sourceMessageId: message.id })); return true; }
   if ((/\bpending\b/.test(words(text)) && /\btask/.test(words(text))) || /\bworkflow\b/.test(words(text))) { await reply(senderPhone, await pendingTasksAnswer(org._id, text)); return true; }
+  // History check before current marketplace check — "last 7 days orders" should
+  // return trends, not today's snapshot.
+  if (/\b(yesterday|last\s+(week|7\s+days?|month|30\s+days?))/.test(words(text)) && /\b(order|revenue|sales|amazon|flipkart|meesho|snapdeal)/.test(words(text))) {
+    await reply(senderPhone, await marketplaceHistoryAnswer(text));
+    return true;
+  }
   // Production/inventory/raw-material/R&D intents are checked before
   // marketplace — "production order(s)" would otherwise match marketplace's
   // \borders\b pattern since that check doesn't know about manufacturing.
@@ -546,6 +595,7 @@ module.exports = {
   extractOrdersSummary,
   attendanceAnswer,
   marketplaceAnswer,
+  marketplaceHistoryAnswer,
   pendingTasksAnswer,
   rawMaterialsAnswer,
   inventoryAnswer,
