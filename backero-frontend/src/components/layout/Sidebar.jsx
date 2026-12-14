@@ -66,6 +66,10 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
     { label: 'Workflow Builder', to: '/workflow', icon: Zap },
     { label: 'My Tasks', to: '/tasks/my', icon: Sparkles },
   ];
+  if (isAdmin) {
+    workItems.push({ label: 'Operations Agent', to: '/operations-agent', icon: MessageCircle });
+    workItems.push({ label: 'WhatsApp Copilot', to: '/operations-agent/whatsapp', icon: MessageCircle });
+  }
   if (canApprovals) workItems.push({ label: 'Approval Queue', to: '/tasks/approvals', icon: ClipboardList });
   if (canSeeWhatsAppChats(permissions)) workItems.push({ label: 'WhatsApp Chats', to: '/crm/whatsapp-chats', icon: MessageCircle });
   groups.push({ label: 'Work', items: workItems });
@@ -104,6 +108,7 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
   if (can('dept.marketplace')) {
     deptItems.push({ label: 'Marketplace', icon: Store, children: [
       { label: 'Dashboard', to: '/departments/marketplace' },
+      { label: 'Action Center', to: '/marketplace/action-center' },
     ]});
     deptItems.push({ label: 'Amazon', icon: Store, children: [
       { label: 'Overview', to: '/amazon/overview' },

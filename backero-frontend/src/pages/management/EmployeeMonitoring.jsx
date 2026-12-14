@@ -19,7 +19,7 @@ export default function EmployeeMonitoring() {
       title: 'Employee', key: 'employee',
       render: (_, user) => (
         <Space>
-          <Avatar style={{ backgroundColor: '#669c2c1f', color: '#669c2c' }}>{user.firstName?.[0]}{user.lastName?.[0]}</Avatar>
+          <Avatar src={user.avatar} style={{ backgroundColor: '#669c2c1f', color: '#669c2c' }}>{user.firstName?.[0]}{user.lastName?.[0]}</Avatar>
           <div>
             <div><Text strong>{user.firstName} {user.lastName}</Text></div>
             <Text type="secondary" style={{ fontSize: 12 }}>{user.email}</Text>

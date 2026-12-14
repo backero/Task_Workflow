@@ -99,6 +99,9 @@ function Bar({ value, cls, h = 'h-1.5' }) {
 function Av({ user, sm }) {
   if (!user) return null;
   const s = sm ? 'w-5 h-5 text-[9px]' : 'w-6 h-6 text-[10px]';
+  if (user.avatar) {
+    return <img src={user.avatar} alt="" className={clsx('rounded-full object-cover flex-shrink-0 ring-1 ring-white', s)} />;
+  }
   return (
     <span className={clsx('rounded-full bg-brand-100 text-brand-700 flex items-center justify-center font-bold flex-shrink-0 ring-1 ring-white', s)}>
       {user.firstName?.[0]}{user.lastName?.[0]}

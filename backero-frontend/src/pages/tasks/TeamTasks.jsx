@@ -51,7 +51,7 @@ export default function TeamTasks() {
       dataIndex: 'assignedTo',
       render: (assignedTo) => assignedTo ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Avatar size={24}>{assignedTo.firstName?.[0]}</Avatar>
+          <Avatar size={24} src={assignedTo.avatar}>{assignedTo.firstName?.[0]}</Avatar>
           <span>{assignedTo.firstName} {assignedTo.lastName}</span>
         </div>
       ) : <Text type="secondary">Unassigned</Text>,

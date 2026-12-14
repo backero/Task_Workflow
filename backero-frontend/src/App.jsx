@@ -99,6 +99,8 @@ import DocumentWalletPage from './pages/documents/DocumentWalletPage';
 import WorkflowView from './pages/workflow/WorkflowView';
 import WorkflowLanding from './pages/workflow/WorkflowLanding';
 import DeptWorkflow from './pages/workflow/DeptWorkflow';
+import OperationsAgent from './pages/operations/OperationsAgent';
+import WhatsAppOperationsCopilot from './pages/operations/WhatsAppOperationsCopilot';
 
 // Marketplace Dashboard pages
 import UnifiedDashboard from './pages/UnifiedDashboard';
@@ -109,6 +111,7 @@ import Alerts from './pages/Alerts';
 import Analytics from './pages/Analytics';
 import Trends from './pages/Trends';
 import AccountReturns from './pages/AccountReturns';
+import MarketplaceActionCenter from './pages/MarketplaceActionCenter';
 
 // Meesho/Snapdeal/Flipkart per-platform pages reuse the Marketplace Hub components
 // (UnifiedDashboard/Alerts/Analytics/Trends/AccountReturns) scoped via the URL's first
@@ -244,6 +247,8 @@ export default function App() {
           <Route path="/workflow" element={<WorkflowLanding />} />
           <Route path="/workflow/:taskId" element={<WorkflowView />} />
           <Route path="/dept-workflow" element={<DeptWorkflow />} />
+          <Route path="/operations-agent" element={<OperationsAgent />} />
+          <Route path="/operations-agent/whatsapp" element={<WhatsAppOperationsCopilot />} />
 
           {/* Settings */}
           <Route path="/settings" element={<Settings />} />
@@ -274,6 +279,7 @@ export default function App() {
           <Route path="/marketplace/analytics" element={<Analytics />} />
           <Route path="/marketplace/trends" element={<Trends />} />
           <Route path="/marketplace/account-returns" element={<AccountReturns />} />
+          <Route path="/marketplace/action-center" element={<MarketplaceActionCenter />} />
 
           {/* Meesho — scoped views of the same Marketplace Hub pages (platformFromPath) */}
           <Route path="/meesho/overview" element={<MeeshoSellerHub />} />

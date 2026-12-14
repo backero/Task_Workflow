@@ -127,7 +127,7 @@ export default function DeptDashboard({ dept, color, description, icon: Icon, qu
       if (!t.assignedTo) return;
       const id = t.assignedTo._id;
       if (!memberMap[id]) {
-        memberMap[id] = { id, name: `${t.assignedTo.firstName} ${t.assignedTo.lastName}`, total: 0, completed: 0, inProgress: 0, overdue: 0 };
+        memberMap[id] = { id, name: `${t.assignedTo.firstName} ${t.assignedTo.lastName}`, avatar: t.assignedTo.avatar, total: 0, completed: 0, inProgress: 0, overdue: 0 };
       }
       memberMap[id].total++;
       if (t.status === 'Completed') memberMap[id].completed++;
@@ -159,7 +159,7 @@ export default function DeptDashboard({ dept, color, description, icon: Icon, qu
       title: 'Member', key: 'member',
       render: (_, m, i) => (
         <Space>
-          <Avatar style={{ backgroundColor: m.color }}>{m.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}</Avatar>
+          <Avatar src={m.avatar} style={{ backgroundColor: m.color }}>{m.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}</Avatar>
           <Text strong style={{ fontSize: 13 }}>{m.name}</Text>
           {i === 0 && <Tag color="gold">TOP</Tag>}
         </Space>

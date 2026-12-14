@@ -89,7 +89,7 @@ exports.getTasks = asyncHandler(async (req, res) => {
       .populate('reportingManager', 'firstName lastName')
       .populate('pendingManagerAssignment.requestedBy', 'firstName lastName')
       .populate('pendingManagerAssignment.pendingAssignee', 'firstName lastName department')
-      .populate({ path: 'subTasks', select: 'title status dueDate progress assignedTo isOverdue', populate: { path: 'assignedTo', select: 'firstName lastName' } })
+      .populate({ path: 'subTasks', select: 'title status dueDate progress assignedTo isOverdue', populate: { path: 'assignedTo', select: 'firstName lastName avatar' } })
       .sort({ priority: -1, dueDate: 1, createdAt: -1 })
       .skip(skip)
       .limit(parseInt(limit))

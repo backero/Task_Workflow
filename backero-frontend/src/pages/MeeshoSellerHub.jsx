@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Col, Empty, Input, Row, Skeleton, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
-import { ReloadOutlined, SearchOutlined, ShopOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Col, Empty, Input, Row, Skeleton, Space, Statistic, Table, Tabs, Tag, Typography, Select } from 'antd';
+import { ReloadOutlined, SearchOutlined, ShopOutlined, CalendarOutlined } from '@ant-design/icons';
 import api from '../api/axios';
 
 const { Title, Text, Paragraph } = Typography;
@@ -77,10 +77,72 @@ const pricingColumns = [
   numericColumn('Suggested transfer', 'recommended_bank_transfer', money), textColumn('Panel insight', 'insight', 280), textColumn('Panel suggestion', 'action', 220),
 ];
 
+function HistoryView({ historyData, loading, error, days, onDaysChange }) {
+  if (error) return <Alert type="error" message="History unavailable" description={error} style={{ marginBottom: 20 }} />;
+  if (loading) return <Card><Skeleton active paragraph={{ rows: 4 }} /></Card>;
+  if (!historyData?.length) return <Empty description="No historical data available yet. Data is captured once per day." />;
+
+  const stats = [
+    { label: 'Latest views', key: 'views', render: valueText },
+    { label: 'Latest sales', key: 'sales', render: money },
+    { label: 'Avg views', key: 'avgViews', render: valueText },
+    { label: 'Total sales', key: 'totalSales', render: money },
+  ];
+
+  const calculateStats = () => {
+    const records = historyData.filter((d) => d.data?.metrics?.business_overview);
+    const views = records.map((d) => Number(d.data.metrics.business_overview.views?.value) || 0).filter(Boolean);
+    const sales = records.map((d) => Number(d.data.metrics.business_overview.sales?.value) || 0).filter(Boolean);
+    return {
+      views: records[0]?.data?.metrics?.business_overview?.views?.value,
+      sales: records[0]?.data?.metrics?.business_overview?.sales?.value,
+      avgViews: views.length ? Math.round(views.reduce((a, b) => a + b, 0) / views.length) : null,
+      totalSales: sales.length ? sales.reduce((a, b) => a + b, 0) : null,
+    };
+  };
+
+  const statsData = calculateStats();
+  const tableData = historyData.map((d) => ({
+    date: new Date(d.date).toLocaleDateString('en-IN'),
+    views: valueText(d.data?.metrics?.business_overview?.views?.value),
+    sales: money(d.data?.metrics?.business_overview?.sales?.value),
+  }));
+
+  return <Card style={{ marginBottom: 20 }}>
+    <div style={{ marginBottom: 24 }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        {stats.map((stat) => <Col xs={24} sm={12} lg={6} key={stat.label}>
+          <Card size="small" style={{ height: '100%' }}>
+            <Statistic title={stat.label} value={statsData[stat.key] ?? 'Unavailable'} formatter={() => stat.render(statsData[stat.key])} valueStyle={{ fontSize: 24, fontWeight: 650 }} />
+          </Card>
+        </Col>)}
+      </Row>
+      <div style={{ marginBottom: 16 }}>
+        <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>View period</Text>
+        <Select value={days} onChange={onDaysChange} style={{ width: 180 }} options={[
+          { value: 1, label: 'Yesterday only' },
+          { value: 7, label: 'Last 7 days' },
+          { value: 30, label: 'Last 30 days' },
+        ]} />
+      </div>
+      <Table size="small" columns={[
+        { title: 'Date', dataIndex: 'date', width: 120 },
+        { title: 'Views', dataIndex: 'views', align: 'right', width: 100 },
+        { title: 'Sales', dataIndex: 'sales', align: 'right', width: 150 },
+      ]} dataSource={tableData} pagination={false} />
+    </div>
+  </Card>;
+}
+
 export default function MeeshoSellerHub() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [historyData, setHistoryData] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState(null);
+  const [historyDays, setHistoryDays] = useState(7);
   const request = useRef(null);
   const fetchData = useCallback(async () => {
     request.current?.abort();
@@ -99,11 +161,28 @@ export default function MeeshoSellerHub() {
     }
   }, []);
 
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const response = await api.get('/marketflow/history/meesho', { params: { days: historyDays } });
+      setHistoryData(response.data?.data || []);
+      setHistoryError(null);
+    } catch (err) {
+      setHistoryError(err.response?.data?.message || 'Failed to load history');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, [historyDays]);
+
   useEffect(() => {
     fetchData();
     const timer = setInterval(fetchData, 60_000);
     return () => { clearInterval(timer); request.current?.abort(); };
   }, [fetchData]);
+
+  useEffect(() => {
+    if (activeTab === 'history') loadHistory();
+  }, [activeTab, historyDays, loadHistory]);
 
   const metrics = data?.metrics || {};
   const read = (key) => metrics.business_overview?.[key]?.value;
@@ -134,6 +213,7 @@ export default function MeeshoSellerHub() {
       <MetricSection title="Business Dashboard" area={metrics.business_overview} />
       <MetricSection title="Home summary" area={metrics.home} description="Home figures retain the date labels reported by the supplier panel." />
     </> },
+    { key: 'history', label: 'Yesterday & History', children: <HistoryView historyData={historyData} loading={historyLoading} error={historyError} days={historyDays} onDaysChange={setHistoryDays} /> },
     { key: 'products', label: 'Products', children: <>
       <DataTable title="Product performance" rows={data.products} columns={productColumns} coverage={data.coverage?.products} fields={['product_id', 'title']} rowKey={(row, index) => `${row.product_id}-${index}`} description="Captured product-level figures from the selected report view. These rows are separate from account headline totals and may not include every account product." />
       <MetricSection title="Product summary" area={metrics.products} />
@@ -184,7 +264,7 @@ export default function MeeshoSellerHub() {
       </>} style={{ marginBottom: 20 }} />}
       {stale && <Alert type="warning" showIcon message="Saved supplier data is more than 8 hours old" description="These figures may have changed in Meesho. Check the supplier connection; refreshing this page only reloads the saved capture." style={{ marginBottom: 20 }} />}
       {!lastCapture && <Alert type="info" showIcon message="Waiting for the first supplier capture" description="Missing values are shown as unavailable rather than zero." style={{ marginBottom: 20 }} />}
-      <Tabs items={items} destroyOnHidden={false} />
+      <Tabs items={items} activeKey={activeTab} onChange={setActiveTab} destroyOnHidden={false} />
       {data.limitations?.length > 0 && <Card size="small" style={{ marginTop: 24 }}><Text strong>Capture coverage</Text><ul style={{ margin: '8px 0 0', paddingLeft: 20, color: '#57534e', fontSize: 12, lineHeight: 1.9 }}>{data.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></Card>}
     </>}
     {!loading && !data && !error && <Empty description="No Meesho capture is available." />}

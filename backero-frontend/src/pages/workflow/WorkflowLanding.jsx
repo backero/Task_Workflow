@@ -179,9 +179,14 @@ function TaskCard({ task, colors, canDelete, onDelete }) {
           {/* Assignee + due + progress */}
           <div className="flex items-center gap-2 mt-1.5 flex-wrap">
             {initials ? (
-              <div className={clsx('w-6 h-6 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0', colors.bg)} title={`${task.assignedTo.firstName} ${task.assignedTo.lastName}`}>
-                {initials}
-              </div>
+              task.assignedTo.avatar ? (
+                <img src={task.assignedTo.avatar} alt="" title={`${task.assignedTo.firstName} ${task.assignedTo.lastName}`}
+                  className="w-6 h-6 rounded-full object-cover flex-shrink-0" />
+              ) : (
+                <div className={clsx('w-6 h-6 rounded-full flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0', colors.bg)} title={`${task.assignedTo.firstName} ${task.assignedTo.lastName}`}>
+                  {initials}
+                </div>
+              )
             ) : (
               <div className="w-6 h-6 rounded-full bg-gray-100 flex items-center justify-center text-[9px] text-gray-400">—</div>
             )}
@@ -227,9 +232,14 @@ function TaskCard({ task, colors, canDelete, onDelete }) {
                   {/* Assignee + due + progress */}
                   <div className="flex items-center gap-2 mt-1">
                     {sInitials ? (
-                      <div className={clsx('w-5 h-5 rounded-full flex items-center justify-center text-white text-[8px] font-bold flex-shrink-0', colors.bg)} title={s.assignedTo ? `${s.assignedTo.firstName} ${s.assignedTo.lastName}` : ''}>
-                        {sInitials}
-                      </div>
+                      s.assignedTo.avatar ? (
+                        <img src={s.assignedTo.avatar} alt="" title={`${s.assignedTo.firstName} ${s.assignedTo.lastName}`}
+                          className="w-5 h-5 rounded-full object-cover flex-shrink-0" />
+                      ) : (
+                        <div className={clsx('w-5 h-5 rounded-full flex items-center justify-center text-white text-[8px] font-bold flex-shrink-0', colors.bg)} title={s.assignedTo ? `${s.assignedTo.firstName} ${s.assignedTo.lastName}` : ''}>
+                          {sInitials}
+                        </div>
+                      )
                     ) : (
                       <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center text-[8px] text-gray-400">—</div>
                     )}

@@ -225,7 +225,7 @@ export default function TeamManagement() {
       title: 'Member', key: 'member',
       render: (_, u) => (
         <Space>
-          <Avatar style={{ backgroundColor: '#669c2c1f', color: '#669c2c' }}>{u.firstName?.[0]}{u.lastName?.[0]}</Avatar>
+          <Avatar src={u.avatar} style={{ backgroundColor: '#669c2c1f', color: '#669c2c' }}>{u.firstName?.[0]}{u.lastName?.[0]}</Avatar>
           <div>
             <Text strong delete={!u.isActive} type={!u.isActive ? 'secondary' : undefined}>{u.firstName} {u.lastName}</Text>
             {u.designation && <div><Text type="secondary" style={{ fontSize: 12 }}>{u.designation}</Text></div>}

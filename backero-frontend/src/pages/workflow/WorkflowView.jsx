@@ -304,10 +304,15 @@ function DeptTaskNode({ node, depth = 0, canEdit, onStatusChange, onAddSubtask, 
           )}
           <div className="flex items-center gap-2 mt-1 flex-wrap">
             {initials && (
-              <div className="w-5 h-5 rounded-full bg-brand-100 flex items-center justify-center text-[9px] font-bold text-brand-700 flex-shrink-0"
-                title={`${node.assignedTo.firstName} ${node.assignedTo.lastName}`}>
-                {initials}
-              </div>
+              node.assignedTo.avatar ? (
+                <img src={node.assignedTo.avatar} alt="" title={`${node.assignedTo.firstName} ${node.assignedTo.lastName}`}
+                  className="w-5 h-5 rounded-full object-cover flex-shrink-0" />
+              ) : (
+                <div className="w-5 h-5 rounded-full bg-brand-100 flex items-center justify-center text-[9px] font-bold text-brand-700 flex-shrink-0"
+                  title={`${node.assignedTo.firstName} ${node.assignedTo.lastName}`}>
+                  {initials}
+                </div>
+              )
             )}
             {node.dueDate && (
               <span className={clsx('text-[10px]', node.isOverdue && !isDone ? 'text-red-500 font-medium' : 'text-gray-400')}>
@@ -447,9 +452,13 @@ function DeptHubColumn({ dept, nodes, cfg, canEdit, onAddTask, onStatusChange, o
         {/* Manager row */}
         {manager ? (
           <div className="flex items-center gap-1.5 mt-1.5">
-            <div className={clsx('w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white flex-shrink-0', cfg.bar)}>
-              {managerInitials}
-            </div>
+            {manager.avatar ? (
+              <img src={manager.avatar} alt="" className="w-5 h-5 rounded-full object-cover flex-shrink-0" />
+            ) : (
+              <div className={clsx('w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold text-white flex-shrink-0', cfg.bar)}>
+                {managerInitials}
+              </div>
+            )}
             <span className="text-[10px] text-gray-600 dark:text-gray-300 font-medium">{manager.firstName} {manager.lastName}</span>
             <span className="text-[10px] text-gray-400 capitalize">{manager.role?.replace('_', ' ')}</span>
           </div>
