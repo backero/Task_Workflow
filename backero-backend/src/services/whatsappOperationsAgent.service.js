@@ -9,6 +9,10 @@ const RawMaterial = require('../models/RawMaterial');
 const Product = require('../models/Product');
 const CatalogProduct = require('../models/CatalogProduct');
 const ProductionOrder = require('../models/ProductionOrder');
+const Lead = require('../models/Lead');
+const Invoice = require('../models/Invoice');
+const LeaveRequest = require('../models/LeaveRequest');
+const TaskApproval = require('../models/TaskApproval');
 const WhatsAppOperation = require('../models/WhatsAppOperation');
 const whatsappCloud = require('./whatsappCloud.service');
 const localFileStorage = require('./localFileStorage.service');
@@ -267,6 +271,98 @@ async function productionAnswer(orgId, text) {
   return lines.join('\n').slice(0, 4000);
 }
 
+// CRM leads — pipeline visibility by status.
+async function leadsAnswer(orgId, text) {
+  const leads = await Lead.find({ organizationId: orgId }).select('name company phone email status').lean();
+
+  const [named] = resolveMentions(leads.map((l) => ({ ref: l, nameTokens: significantTokens(l.name) })), text);
+  if (named) return `${named.name} (${named.company || 'no company'}): ${named.status || 'no status'} — ${named.phone || named.email || '—'}`;
+
+  const byStatus = new Map();
+  for (const lead of leads) byStatus.set(lead.status || 'Unknown', (byStatus.get(lead.status || 'Unknown') || 0) + 1);
+
+  const lines = [`Lead pipeline: ${leads.length} total lead${leads.length === 1 ? '' : 's'}.`];
+  for (const [status, count] of [...byStatus.entries()].sort((a, b) => b[1] - a[1])) {
+    lines.push(`• ${status}: ${count}`);
+  }
+  return lines.join('\n').slice(0, 4000);
+}
+
+// Invoice status — overdue, pending payment, etc.
+async function invoiceAnswer(orgId, text) {
+  const invoices = await Invoice.find({ organizationId: orgId }).select('invoiceNumber type status client subtotal').lean();
+
+  const byStatus = new Map();
+  for (const inv of invoices) byStatus.set(inv.status || 'Unknown', (byStatus.get(inv.status || 'Unknown') || 0) + 1);
+
+  const overdue = invoices.filter((i) => i.status === 'overdue');
+  const pending = invoices.filter((i) => i.status === 'sent' || i.status === 'partially_paid');
+
+  const lines = [`Invoices: ${invoices.length} total (${overdue.length} overdue, ${pending.length} pending payment).`];
+  for (const [status, count] of byStatus) lines.push(`• ${status}: ${count}`);
+
+  if (overdue.length > 0) {
+    lines.push(`\nOverdue (${overdue.length}):`);
+    for (const inv of overdue.slice(0, 10)) lines.push(`  – #${inv.invoiceNumber} ${inv.client?.name || 'no client'} ${inr(inv.subtotal)}`);
+    if (overdue.length > 10) lines.push(`  …and ${overdue.length - 10} more`);
+  }
+
+  return lines.join('\n').slice(0, 4000);
+}
+
+// Leave request approvals — pending HR/manager sign-off.
+async function leaveApprovalsAnswer(orgId, text) {
+  const leaves = await LeaveRequest.find({ organizationId: orgId }).select('employeeId startDate endDate reason status')
+    .populate('employeeId', 'fullName')
+    .lean();
+
+  const pending = leaves.filter((l) => l.status === 'PENDING');
+  const approved = leaves.filter((l) => l.status === 'APPROVED');
+
+  if (!pending.length && !approved.length) return 'No leave requests on record.';
+
+  const lines = [`Leave requests: ${pending.length} pending, ${approved.length} approved.`];
+
+  if (pending.length > 0) {
+    lines.push(`\nPending approvals (${pending.length}):`);
+    for (const lr of pending.slice(0, 10)) {
+      const start = new Date(lr.startDate).toLocaleDateString('en-IN');
+      lines.push(`  • ${lr.employeeId?.fullName || 'unknown'} — ${start} (${lr.reason || '—'})`);
+    }
+    if (pending.length > 10) lines.push(`  …and ${pending.length - 10} more`);
+  }
+
+  return lines.join('\n').slice(0, 4000);
+}
+
+// Task approval queue — pending review/sign-off.
+async function taskApprovalsAnswer(orgId, text) {
+  const approvals = await TaskApproval.find({ organizationId: orgId }).select('taskId status requestedBy reviewedBy requestNotes')
+    .populate('taskId', 'title')
+    .populate('requestedBy', 'firstName lastName')
+    .populate('reviewedBy', 'firstName lastName')
+    .lean();
+
+  const pending = approvals.filter((a) => a.status === 'pending');
+  const approved = approvals.filter((a) => a.status === 'approved');
+  const rejected = approvals.filter((a) => a.status === 'rejected');
+
+  if (!pending.length && !approved.length && !rejected.length) return 'No task approvals on record.';
+
+  const lines = [`Task approvals: ${pending.length} pending, ${approved.length} approved, ${rejected.length} rejected.`];
+
+  if (pending.length > 0) {
+    lines.push(`\nPending review (${pending.length}):`);
+    for (const app of pending.slice(0, 10)) {
+      const req = nameOf(app.requestedBy);
+      lines.push(`  • ${app.taskId?.title || 'task'} — requested by ${req}`);
+    }
+    if (pending.length > 10) lines.push(`  …and ${pending.length - 10} more`);
+  }
+
+  return lines.join('\n').slice(0, 4000);
+}
+
 // "Pending" here means not-yet-completed work (Pending / In Progress / Approval
 // Pending), which is how admins actually use the word casually — not the
 // narrower literal Task.status === 'Pending'.
@@ -399,6 +495,10 @@ async function handleAdminOperationsMessage({ org, message, senderPhone, senderN
   if (/\b(raw material|ingredient)/.test(words(text))) { await reply(senderPhone, await rawMaterialsAnswer(org._id, text)); return true; }
   if (/\b(inventory|finished.?good)/.test(words(text)) || (/\bstock\b/.test(words(text)) && !/\bmaterial/.test(words(text)))) { await reply(senderPhone, await inventoryAnswer(org._id, text)); return true; }
   if (/\b(product development|formulation|r.?and.?d|research)/.test(words(text))) { await reply(senderPhone, await productDevelopmentAnswer(org._id, text)); return true; }
+  if (/\b(lead|pipeline|proposal|follow.?up|sales)/.test(words(text))) { await reply(senderPhone, await leadsAnswer(org._id, text)); return true; }
+  if (/\b(invoice|quotation|payment|overdue|bill)/.test(words(text))) { await reply(senderPhone, await invoiceAnswer(org._id, text)); return true; }
+  if (/\b(leave|approval|pending approval)/.test(words(text))) { await reply(senderPhone, await leaveApprovalsAnswer(org._id, text)); return true; }
+  if (/\b(task approval|review|pending review)/.test(words(text))) { await reply(senderPhone, await taskApprovalsAnswer(org._id, text)); return true; }
   // Marketplace is checked before attendance — "latest" contains "late" as a
   // literal substring, so with word-boundary matching alone a query like
   // "Flipkart latest saved data" would still also satisfy \bpresent\b-style
@@ -416,7 +516,7 @@ async function handleAdminOperationsMessage({ org, message, senderPhone, senderN
     if (result) await reply(senderPhone, result);
     return true;
   }
-  await reply(senderPhone, `Hi ${senderName || nameOf(operator)}. I can check today's attendance/late list, marketplace orders, production batches, raw material and finished-goods stock, product development stage, pending tasks per department, send a document from the Document Wallet, and prepare workflow tasks. Actions require CONFIRM <code>.`);
+  await reply(senderPhone, `Hi ${senderName || nameOf(operator)}. I can check attendance, marketplace orders, production batches, inventory, R&D stage, pending tasks, lead pipeline, invoices, leave approvals, task approvals, send documents, and prepare workflow tasks. Actions require CONFIRM <code>.`);
   return true;
 }
 
@@ -451,6 +551,10 @@ module.exports = {
   inventoryAnswer,
   productDevelopmentAnswer,
   productionAnswer,
+  leadsAnswer,
+  invoiceAnswer,
+  leaveApprovalsAnswer,
+  taskApprovalsAnswer,
   documentAnswer,
   prepareTask,
   confirmOperation,
