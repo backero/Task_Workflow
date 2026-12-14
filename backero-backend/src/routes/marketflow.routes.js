@@ -21,11 +21,13 @@ const fs = require('fs');
 const os = require('os');
 const { authenticate } = require('../middleware/auth.middleware');
 const marketflow = require('../services/marketflow.service');
+const marketflowHistory = require('../services/marketflowHistory.service');
 const MarketflowSnapshot = require('../models/MarketflowSnapshot');
 const MarketflowTrendPoint = require('../models/MarketflowTrendPoint');
 const MarketplaceSellerSnapshot = require('../models/MarketplaceSellerSnapshot');
 const { v1Allowlist } = require('../utils/marketflowAllowlist');
 const { sendError } = require('../utils/helpers');
+const logger = require('../utils/logger');
 
 router.use(authenticate);
 
@@ -920,5 +922,58 @@ const mountMongoBacked = (prefix, platform) => {
 mountMongoBacked('/meesho', 'meesho');
 mountMongoBacked('/snapdeal', 'snapdeal');
 mountMongoBacked('/flipkart', 'flipkart');
+
+// Capture daily snapshots (called by cron or manually)
+router.post('/admin/capture-daily', async (req, res) => {
+  try {
+    const platforms = ['amazon', 'meesho', 'snapdeal', 'flipkart'];
+    const results = {};
+    for (const platform of platforms) {
+      results[platform] = await marketflowHistory.captureIfNewDay(platform, 'overview');
+    }
+    return res.json({ captured: results, message: 'Daily snapshots captured' });
+  } catch (err) {
+    logger.error('[marketflow] Daily capture failed:', err);
+    return sendError(res, err.message, 500);
+  }
+});
+
+// Query historical snapshots by date range
+router.get('/history/:platform', async (req, res) => {
+  try {
+    const { platform } = req.params;
+    const { days = 7 } = req.query;
+
+    if (!['amazon', 'meesho', 'snapdeal', 'flipkart'].includes(platform)) {
+      return sendError(res, 'Invalid platform', 400);
+    }
+
+    const snapshots = await marketflowHistory.lastNDays(platform, parseInt(days));
+    return res.json({
+      platform,
+      days: parseInt(days),
+      count: snapshots.length,
+      data: snapshots,
+    });
+  } catch (err) {
+    logger.error('[marketflow] History query failed:', err);
+    return sendError(res, err.message, 500);
+  }
+});
+
+// Get a specific day's snapshots across all platforms
+router.get('/history/date/:date', async (req, res) => {
+  try {
+    const { date } = req.params; // YYYY-MM-DD format
+    const snapshots = await marketflowHistory.snapshotsByDateRange(date, date);
+    return res.json({
+      date,
+      platforms: snapshots,
+    });
+  } catch (err) {
+    logger.error('[marketflow] Date query failed:', err);
+    return sendError(res, err.message, 500);
+  }
+});
 
 module.exports = router;
