@@ -1,5 +1,6 @@
 const MarketflowSnapshot = require('../models/MarketflowSnapshot');
 const MarketflowDailySnapshot = require('../models/MarketflowDailySnapshot');
+const MarketflowTrendPoint = require('../models/MarketflowTrendPoint');
 const AmazonSellerMirror = require('../models/AmazonSellerMirror');
 const logger = require('../utils/logger');
 
@@ -14,6 +15,13 @@ const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkat
  * AmazonSellerMirror holds the real authenticated Seller Central browser
  * capture that the Overview tab actually displays. History must read the
  * same source Overview does, or the two will permanently disagree.
+ *
+ * For meesho/snapdeal/flipkart, MarketflowTrendPoint already holds the
+ * genuinely real impressions/ctr_pct/cvr_pct for this date (captured once
+ * per day the first time the dashboard is loaded — see marketflow.routes.js
+ * captureTrendPointIfNeeded). It is merged in here as data.trend so History
+ * can show impressions/CTR/CVR without inventing numbers Amazon's browser
+ * capture simply does not expose (no sessions/impressions anywhere in it).
  */
 async function captureIfNewDay(platform, endpoint = 'overview') {
   try {
@@ -27,12 +35,20 @@ async function captureIfNewDay(platform, endpoint = 'overview') {
       return false;
     }
 
+    let data = snapshot.data;
+    if (platform !== 'amazon') {
+      const trend = await MarketflowTrendPoint.findOne({ platform, date: today }).lean();
+      if (trend) {
+        data = { ...data, trend: { impressions: trend.impressions, ctr_pct: trend.ctr_pct, cvr_pct: trend.cvr_pct, orders: trend.orders, revenue: trend.revenue } };
+      }
+    }
+
     const existing = await MarketflowDailySnapshot.findOne({ platform, endpoint, date: today });
     if (existing) {
       // Already captured today; update with latest data
       await MarketflowDailySnapshot.updateOne(
         { platform, endpoint, date: today },
-        { data: snapshot.data, capturedAt: new Date() }
+        { data, capturedAt: new Date() }
       );
       return false;
     }
@@ -42,7 +58,7 @@ async function captureIfNewDay(platform, endpoint = 'overview') {
       platform,
       endpoint,
       date: today,
-      data: snapshot.data,
+      data,
     });
     logger.info(`[MarketflowHistory] Captured ${platform} snapshot for ${today}`);
     return true;

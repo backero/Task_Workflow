@@ -124,35 +124,51 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
   if (!historyData?.length) return <Empty description="No historical data available yet. Data is captured once per day." />;
 
   const stats = [
-    { label: 'Latest orders', key: 'orders_booked', render: valueText },
-    { label: 'Latest sales', key: 'sales_completed', render: money },
+    { label: 'Latest orders', key: 'orders', render: valueText },
+    { label: 'Latest sales', key: 'sales', render: money },
     { label: 'Avg orders', key: 'avgOrders', render: valueText },
     { label: 'Total sales', key: 'totalSales', render: money },
   ];
 
+  // Snapdeal's own scraper only exposes impressions/clicks through its ads
+  // report (week_source: "ads_only"), which is usually empty — real 0s, not
+  // fabricated, so CTR/CVR honestly show Unavailable rather than a fake 0%.
+  const metricsFor = (d) => d.data?.trend
+    ? { impressions: d.data.trend.impressions, ctr: d.data.trend.ctr_pct, cvr: d.data.trend.cvr_pct, orders: d.data.trend.orders, sales: d.data.trend.revenue }
+    : { impressions: null, ctr: null, cvr: null, orders: d.data?.panel?.orders_booked, sales: d.data?.panel?.sales_completed };
+
   const calculateStats = () => {
-    const records = historyData.filter((d) => d.data?.panel);
-    const orders = records.map((d) => Number(d.data.panel.orders_booked) || 0).filter(Boolean);
-    const sales = records.map((d) => Number(d.data.panel.sales_completed) || 0).filter(Boolean);
+    const records = historyData.map(metricsFor);
+    const orders = records.map((r) => Number(r.orders) || 0).filter(Boolean);
+    const sales = records.map((r) => Number(r.sales) || 0).filter(Boolean);
     return {
-      orders_booked: records[0]?.data?.panel?.orders_booked,
-      sales_completed: records[0]?.data?.panel?.sales_completed,
+      orders: records[0]?.orders,
+      sales: records[0]?.sales,
       avgOrders: orders.length ? Math.round(orders.reduce((a, b) => a + b, 0) / orders.length) : null,
       totalSales: sales.length ? sales.reduce((a, b) => a + b, 0) : null,
     };
   };
 
   const statsData = calculateStats();
-  const tableData = historyData.map((d) => ({
-    date: new Date(d.date).toLocaleDateString('en-IN'),
-    orders: valueText(d.data?.panel?.orders_booked),
-    sales: money(d.data?.panel?.sales_completed),
-  }));
+  const tableData = historyData.map((d) => {
+    const m = metricsFor(d);
+    return {
+      date: new Date(d.date).toLocaleDateString('en-IN'),
+      impressions: m.impressions ? valueText(m.impressions) : 'Unavailable',
+      ctr: m.ctr ? percent(m.ctr) : 'Unavailable',
+      cvr: m.cvr ? percent(m.cvr) : 'Unavailable',
+      orders: valueText(m.orders),
+      sales: money(m.sales),
+    };
+  });
 
   const historyColumns = [
-    { title: 'Date', dataIndex: 'date', width: 120 },
-    { title: 'Orders', dataIndex: 'orders', align: 'right', width: 100 },
-    { title: 'Sales', dataIndex: 'sales', align: 'right', width: 150 },
+    { title: 'Date', dataIndex: 'date', width: 110 },
+    { title: 'Impressions', dataIndex: 'impressions', align: 'right', width: 110 },
+    { title: 'CTR', dataIndex: 'ctr', align: 'right', width: 90 },
+    { title: 'CVR', dataIndex: 'cvr', align: 'right', width: 90 },
+    { title: 'Orders', dataIndex: 'orders', align: 'right', width: 90 },
+    { title: 'Sales', dataIndex: 'sales', align: 'right', width: 130 },
   ];
 
   return <Card style={{ marginBottom: 20 }}>

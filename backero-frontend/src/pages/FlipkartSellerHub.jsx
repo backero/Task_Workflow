@@ -119,35 +119,48 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
   if (!historyData?.length) return <Empty description="No historical data available yet. Data is captured once per day." />;
 
   const stats = [
-    { label: 'Latest units', key: 'units_today', render: valueText },
-    { label: 'Latest sales', key: 'sales_today', render: money },
-    { label: 'Avg units', key: 'avgUnits', render: valueText },
+    { label: 'Latest impressions', key: 'impressions', render: valueText },
+    { label: 'Latest sales', key: 'sales', render: money },
+    { label: 'Avg impressions', key: 'avgImpressions', render: valueText },
     { label: 'Total sales', key: 'totalSales', render: money },
   ];
 
+  const metricsFor = (d) => d.data?.trend
+    ? { impressions: d.data.trend.impressions, ctr: d.data.trend.ctr_pct, cvr: d.data.trend.cvr_pct, units: d.data.trend.orders, sales: d.data.trend.revenue }
+    : { impressions: null, ctr: null, cvr: null, units: d.data?.account_metrics?.home?.units_today, sales: d.data?.account_metrics?.home?.sales_today };
+
   const calculateStats = () => {
-    const records = historyData.filter((d) => d.data?.account_metrics?.home);
-    const units = records.map((d) => Number(d.data.account_metrics.home.units_today) || 0).filter(Boolean);
-    const sales = records.map((d) => Number(d.data.account_metrics.home.sales_today) || 0).filter(Boolean);
+    const records = historyData.map(metricsFor);
+    const impressions = records.map((r) => Number(r.impressions) || 0).filter(Boolean);
+    const sales = records.map((r) => Number(r.sales) || 0).filter(Boolean);
     return {
-      units_today: records[0]?.data?.account_metrics?.home?.units_today,
-      sales_today: records[0]?.data?.account_metrics?.home?.sales_today,
-      avgUnits: units.length ? Math.round(units.reduce((a, b) => a + b, 0) / units.length) : null,
+      impressions: records[0]?.impressions,
+      sales: records[0]?.sales,
+      avgImpressions: impressions.length ? Math.round(impressions.reduce((a, b) => a + b, 0) / impressions.length) : null,
       totalSales: sales.length ? sales.reduce((a, b) => a + b, 0) : null,
     };
   };
 
   const statsData = calculateStats();
-  const tableData = historyData.map((d) => ({
-    date: new Date(d.date).toLocaleDateString('en-IN'),
-    units: valueText(d.data?.account_metrics?.home?.units_today),
-    sales: money(d.data?.account_metrics?.home?.sales_today),
-  }));
+  const tableData = historyData.map((d) => {
+    const m = metricsFor(d);
+    return {
+      date: new Date(d.date).toLocaleDateString('en-IN'),
+      impressions: valueText(m.impressions),
+      ctr: m.ctr != null && m.ctr > 0 ? percent(m.ctr) : 'Unavailable',
+      cvr: m.cvr != null ? percent(m.cvr) : 'Unavailable',
+      units: valueText(m.units),
+      sales: money(m.sales),
+    };
+  });
 
   const historyColumns = [
-    { title: 'Date', dataIndex: 'date', width: 120 },
-    { title: 'Units', dataIndex: 'units', align: 'right', width: 100 },
-    { title: 'Sales', dataIndex: 'sales', align: 'right', width: 150 },
+    { title: 'Date', dataIndex: 'date', width: 110 },
+    { title: 'Impressions', dataIndex: 'impressions', align: 'right', width: 110 },
+    { title: 'CTR', dataIndex: 'ctr', align: 'right', width: 90 },
+    { title: 'CVR', dataIndex: 'cvr', align: 'right', width: 90 },
+    { title: 'Units', dataIndex: 'units', align: 'right', width: 90 },
+    { title: 'Sales', dataIndex: 'sales', align: 'right', width: 130 },
   ];
 
   return <Card style={{ marginBottom: 20 }}>

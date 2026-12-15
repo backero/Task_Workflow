@@ -181,6 +181,9 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
   const rows = data.map((point, idx) => ({
     key: idx,
     date: point.date,
+    impressions: 'Unavailable',
+    ctr: 'Unavailable',
+    cvr: 'Unavailable',
     orders: point.data?.metrics?.orders?.units_ordered_today?.value,
     revenue: point.data?.metrics?.sales?.today_global_sales?.value,
     activeListings: point.data?.metrics?.inventory?.active_listings?.value,
@@ -189,6 +192,9 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
 
   const columns = [
     { title: 'Date', dataIndex: 'date', width: 120, render: (text) => text },
+    { title: 'Impressions', dataIndex: 'impressions', width: 110, align: 'right', render: () => 'Unavailable' },
+    { title: 'CTR', dataIndex: 'ctr', width: 90, align: 'right', render: () => 'Unavailable' },
+    { title: 'CVR', dataIndex: 'cvr', width: 90, align: 'right', render: () => 'Unavailable' },
     { title: 'Orders', dataIndex: 'orders', width: 100, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
     { title: 'Revenue', dataIndex: 'revenue', width: 140, align: 'right', render: (value) => value ? money(value) : '—' },
     { title: 'Active listings', dataIndex: 'activeListings', width: 120, align: 'right', render: (value) => value ? numbers.format(value) : '—' },

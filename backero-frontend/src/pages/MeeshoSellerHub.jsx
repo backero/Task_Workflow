@@ -94,35 +94,48 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
   if (!historyData?.length) return <Empty description="No historical data available yet. Data is captured once per day." />;
 
   const stats = [
-    { label: 'Latest views', key: 'views', render: valueText },
+    { label: 'Latest impressions', key: 'impressions', render: valueText },
     { label: 'Latest sales', key: 'sales', render: money },
-    { label: 'Avg views', key: 'avgViews', render: valueText },
+    { label: 'Avg impressions', key: 'avgImpressions', render: valueText },
     { label: 'Total sales', key: 'totalSales', render: money },
   ];
 
+  const metricsFor = (d) => d.data?.trend
+    ? { impressions: d.data.trend.impressions, ctr: d.data.trend.ctr_pct, cvr: d.data.trend.cvr_pct, orders: d.data.trend.orders, sales: d.data.trend.revenue }
+    : { impressions: d.data?.kpis?.impressions_7d, ctr: null, cvr: d.data?.kpis?.conversion_pct_7d, orders: d.data?.kpis?.orders_7d, sales: d.data?.kpis?.sales_7d };
+
   const calculateStats = () => {
-    const records = historyData.filter((d) => d.data?.kpis);
-    const views = records.map((d) => Number(d.data.kpis.impressions_7d) || 0).filter(Boolean);
-    const sales = records.map((d) => Number(d.data.kpis.sales_7d) || 0).filter(Boolean);
+    const records = historyData.map(metricsFor);
+    const impressions = records.map((r) => Number(r.impressions) || 0).filter(Boolean);
+    const sales = records.map((r) => Number(r.sales) || 0).filter(Boolean);
     return {
-      views: records[0]?.data?.kpis?.impressions_7d,
-      sales: records[0]?.data?.kpis?.sales_7d,
-      avgViews: views.length ? Math.round(views.reduce((a, b) => a + b, 0) / views.length) : null,
+      impressions: records[0]?.impressions,
+      sales: records[0]?.sales,
+      avgImpressions: impressions.length ? Math.round(impressions.reduce((a, b) => a + b, 0) / impressions.length) : null,
       totalSales: sales.length ? sales.reduce((a, b) => a + b, 0) : null,
     };
   };
 
   const statsData = calculateStats();
-  const tableData = historyData.map((d) => ({
-    date: new Date(d.date).toLocaleDateString('en-IN'),
-    views: valueText(d.data?.kpis?.impressions_7d),
-    sales: money(d.data?.kpis?.sales_7d),
-  }));
+  const tableData = historyData.map((d) => {
+    const m = metricsFor(d);
+    return {
+      date: new Date(d.date).toLocaleDateString('en-IN'),
+      impressions: valueText(m.impressions),
+      ctr: m.ctr != null ? percent(m.ctr) : 'Unavailable',
+      cvr: m.cvr != null ? percent(m.cvr) : 'Unavailable',
+      orders: valueText(m.orders),
+      sales: money(m.sales),
+    };
+  });
 
   const historyColumns = [
-    { title: 'Date', dataIndex: 'date', width: 120 },
-    { title: 'Views', dataIndex: 'views', align: 'right', width: 100 },
-    { title: 'Sales', dataIndex: 'sales', align: 'right', width: 150 },
+    { title: 'Date', dataIndex: 'date', width: 110 },
+    { title: 'Impressions', dataIndex: 'impressions', align: 'right', width: 110 },
+    { title: 'CTR', dataIndex: 'ctr', align: 'right', width: 90 },
+    { title: 'CVR', dataIndex: 'cvr', align: 'right', width: 90 },
+    { title: 'Orders', dataIndex: 'orders', align: 'right', width: 90 },
+    { title: 'Sales', dataIndex: 'sales', align: 'right', width: 130 },
   ];
 
   return <Card style={{ marginBottom: 20 }}>
