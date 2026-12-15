@@ -978,8 +978,6 @@ router.get('/history/date/:date', async (req, res) => {
 
 // Force sync & re-login for each platform — triggers immediate data fetch with fresh authentication
 // Calls the actual marketplace sync service to get real data right now
-const marketplaceSync = require('../services/marketplaceSync.service');
-
 router.post('/:platform/force-sync', async (req, res) => {
   try {
     const { platform } = req.params;
