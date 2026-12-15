@@ -2,6 +2,7 @@ const MarketflowSnapshot = require('../models/MarketflowSnapshot');
 const MarketflowDailySnapshot = require('../models/MarketflowDailySnapshot');
 const MarketflowTrendPoint = require('../models/MarketflowTrendPoint');
 const AmazonSellerMirror = require('../models/AmazonSellerMirror');
+const { normalizeScraperSnapshot, captureTrendPointIfNeeded } = require('./marketflowNormalize.service');
 const logger = require('../utils/logger');
 
 const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -16,12 +17,14 @@ const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkat
  * capture that the Overview tab actually displays. History must read the
  * same source Overview does, or the two will permanently disagree.
  *
- * For meesho/snapdeal/flipkart, MarketflowTrendPoint already holds the
- * genuinely real impressions/ctr_pct/cvr_pct for this date (captured once
- * per day the first time the dashboard is loaded — see marketflow.routes.js
- * captureTrendPointIfNeeded). It is merged in here as data.trend so History
- * can show impressions/CTR/CVR without inventing numbers Amazon's browser
- * capture simply does not expose (no sessions/impressions anywhere in it).
+ * For meesho/snapdeal/flipkart, MarketflowTrendPoint holds the genuinely
+ * real impressions/ctr_pct/cvr_pct for this date. Previously this only got
+ * seeded for "today" when someone happened to load the unified dashboard
+ * page first — if nobody did, History silently fell back to "Unavailable"
+ * for a whole day. Now this capture seeds it itself (captureTrendPointIfNeeded
+ * is idempotent — $setOnInsert — so calling it from both places is safe),
+ * so the daily cron alone is enough to keep History complete without relying
+ * on a human visiting /marketplace/unified first.
  */
 async function captureIfNewDay(platform, endpoint = 'overview') {
   try {
@@ -37,6 +40,7 @@ async function captureIfNewDay(platform, endpoint = 'overview') {
 
     let data = snapshot.data;
     if (platform !== 'amazon') {
+      await captureTrendPointIfNeeded(platform, normalizeScraperSnapshot(platform, snapshot.data));
       const trend = await MarketflowTrendPoint.findOne({ platform, date: today }).lean();
       if (trend) {
         data = { ...data, trend: { impressions: trend.impressions, ctr_pct: trend.ctr_pct, cvr_pct: trend.cvr_pct, orders: trend.orders, revenue: trend.revenue } };
