@@ -1,5 +1,6 @@
 const MarketflowSnapshot = require('../models/MarketflowSnapshot');
 const MarketflowDailySnapshot = require('../models/MarketflowDailySnapshot');
+const AmazonSellerMirror = require('../models/AmazonSellerMirror');
 const logger = require('../utils/logger');
 
 const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
@@ -7,11 +8,19 @@ const todayIST = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkat
 /**
  * Capture a daily snapshot from the current MarketflowSnapshot data.
  * Called after any marketplace sync to preserve historical records.
+ *
+ * Amazon is special-cased: MarketflowSnapshot/amazon still carries the old
+ * amazon-server unified-dashboard sync (no real SP-API credentials), while
+ * AmazonSellerMirror holds the real authenticated Seller Central browser
+ * capture that the Overview tab actually displays. History must read the
+ * same source Overview does, or the two will permanently disagree.
  */
 async function captureIfNewDay(platform, endpoint = 'overview') {
   try {
     const today = todayIST();
-    const snapshot = await MarketflowSnapshot.findOne({ platform, endpoint }).lean();
+    const snapshot = platform === 'amazon'
+      ? await AmazonSellerMirror.findOne().sort({ syncedAt: -1 }).lean()
+      : await MarketflowSnapshot.findOne({ platform, endpoint }).lean();
 
     if (!snapshot) {
       logger.warn(`[MarketflowHistory] No snapshot to capture for ${platform}/${endpoint}`);

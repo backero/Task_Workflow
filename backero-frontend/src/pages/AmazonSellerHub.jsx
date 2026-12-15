@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Col, Empty, Input, Row, Segmented, Select, Skeleton, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
-import { ApiOutlined, ReloadOutlined, SearchOutlined, CalendarOutlined } from '@ant-design/icons';
+import { ApiOutlined, ReloadOutlined, SearchOutlined, CalendarOutlined, DownloadOutlined } from '@ant-design/icons';
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import api from '../api/axios';
 
@@ -15,6 +15,17 @@ const dateText = (item) => {
   return Number.isNaN(date.getTime()) ? 'Capture time unavailable' : `${date.toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })} IST`;
 };
 const title = (key) => key.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+function downloadCsv(filename, rows, columns) {
+  const escape = (item) => `"${String(item ?? '').replace(/"/g, '""')}"`;
+  const header = columns.map((col) => escape(col.title)).join(',');
+  const lines = rows.map((row) => columns.map((col) => escape(row[col.dataIndex])).join(','));
+  const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = filename;
+  document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 function MetricSection({ heading, metrics }) {
   const entries = Object.entries(metrics || {});
@@ -170,28 +181,31 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
   const rows = data.map((point, idx) => ({
     key: idx,
     date: point.date,
-    orders: point.data?.orders_today,
-    revenue: point.data?.revenue,
-    sessions: point.data?.sessions,
-    pageViews: point.data?.page_views,
+    orders: point.data?.metrics?.orders?.units_ordered_today?.value,
+    revenue: point.data?.metrics?.sales?.today_global_sales?.value,
+    activeListings: point.data?.metrics?.inventory?.active_listings?.value,
+    totalBalance: point.data?.metrics?.finance?.total_balance?.value,
   }));
 
   const columns = [
     { title: 'Date', dataIndex: 'date', width: 120, render: (text) => text },
     { title: 'Orders', dataIndex: 'orders', width: 100, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
     { title: 'Revenue', dataIndex: 'revenue', width: 140, align: 'right', render: (value) => value ? money(value) : '—' },
-    { title: 'Sessions', dataIndex: 'sessions', width: 100, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
-    { title: 'Page views', dataIndex: 'pageViews', width: 110, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
+    { title: 'Active listings', dataIndex: 'activeListings', width: 120, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
+    { title: 'Total balance', dataIndex: 'totalBalance', width: 130, align: 'right', render: (value) => value ? money(value) : '—' },
   ];
 
   return <Space direction="vertical" size={16} style={{ width: '100%' }}>
-    <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+    <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
       <CalendarOutlined style={{ fontSize: 18, color: '#ff9900' }} />
       <Select value={days} onChange={onDaysChange} style={{ width: 150 }}>
         <Select.Option value={1}>Yesterday only</Select.Option>
         <Select.Option value={7}>Last 7 days</Select.Option>
         <Select.Option value={30}>Last 30 days</Select.Option>
       </Select>
+      </div>
+      <Button icon={<DownloadOutlined />} onClick={() => downloadCsv(`amazon-history-${days}d.csv`, rows, columns)}>Download CSV</Button>
     </div>
 
     {data.length > 0 && (
@@ -200,7 +214,7 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
           <Card size="small">
             <Statistic
               title="Latest orders"
-              value={data[0].data?.orders_today}
+              value={data[0].data?.metrics?.orders?.units_ordered_today?.value ?? 0}
               prefix="📦"
             />
           </Card>
@@ -209,7 +223,7 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
           <Card size="small">
             <Statistic
               title="Latest revenue"
-              value={data[0].data?.revenue}
+              value={data[0].data?.metrics?.sales?.today_global_sales?.value ?? 0}
               prefix="₹"
               precision={0}
             />
@@ -219,7 +233,7 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
           <Card size="small">
             <Statistic
               title="Avg orders"
-              value={data.reduce((sum, d) => sum + (d.data?.orders_today || 0), 0) / data.length}
+              value={data.reduce((sum, d) => sum + (d.data?.metrics?.orders?.units_ordered_today?.value || 0), 0) / data.length}
               precision={1}
             />
           </Card>
@@ -228,7 +242,7 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
           <Card size="small">
             <Statistic
               title="Total revenue"
-              value={data.reduce((sum, d) => sum + (d.data?.revenue || 0), 0)}
+              value={data.reduce((sum, d) => sum + (d.data?.metrics?.sales?.today_global_sales?.value || 0), 0)}
               prefix="₹"
               precision={0}
             />

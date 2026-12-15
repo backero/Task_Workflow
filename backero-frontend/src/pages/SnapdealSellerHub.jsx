@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Col, Empty, Input, Row, Skeleton, Space, Statistic, Table, Tabs, Tag, Typography, Select } from 'antd';
-import { ReloadOutlined, SearchOutlined, ShopOutlined, CalendarOutlined } from '@ant-design/icons';
+import { ReloadOutlined, SearchOutlined, ShopOutlined, CalendarOutlined, DownloadOutlined } from '@ant-design/icons';
 import api from '../api/axios';
 
 const { Title, Text, Paragraph } = Typography;
@@ -10,6 +10,17 @@ const valueText = (value) => value == null ? 'Unavailable' : typeof value === 'n
 const money = (value) => value == null ? 'Unavailable' : rupees.format(value);
 const percent = (value) => value == null ? 'Unavailable' : `${numbers.format(value)}%`;
 const label = (key) => key.replace(/_/g, ' ').replace(/\bpct\b/g, '(%)').replace(/\b30d\b/g, '(30 days)').replace(/\b\w/g, (letter) => letter.toUpperCase());
+function downloadCsv(filename, rows, columns) {
+  const escape = (item) => `"${String(item ?? '').replace(/"/g, '""')}"`;
+  const header = columns.map((col) => escape(col.title)).join(',');
+  const lines = rows.map((row) => columns.map((col) => escape(row[col.dataIndex])).join(','));
+  const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url; link.download = filename;
+  document.body.appendChild(link); link.click(); document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 function parseDate(value) {
   if (!value || typeof value !== 'string') return null;
@@ -120,12 +131,12 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
   ];
 
   const calculateStats = () => {
-    const records = historyData.filter((d) => d.data?.metrics?.dashboard);
-    const orders = records.map((d) => Number(d.data.metrics.dashboard.orders_booked?.value) || 0).filter(Boolean);
-    const sales = records.map((d) => Number(d.data.metrics.dashboard.sales_completed?.value) || 0).filter(Boolean);
+    const records = historyData.filter((d) => d.data?.panel);
+    const orders = records.map((d) => Number(d.data.panel.orders_booked) || 0).filter(Boolean);
+    const sales = records.map((d) => Number(d.data.panel.sales_completed) || 0).filter(Boolean);
     return {
-      orders_booked: records[0]?.data?.metrics?.dashboard?.orders_booked?.value,
-      sales_completed: records[0]?.data?.metrics?.dashboard?.sales_completed?.value,
+      orders_booked: records[0]?.data?.panel?.orders_booked,
+      sales_completed: records[0]?.data?.panel?.sales_completed,
       avgOrders: orders.length ? Math.round(orders.reduce((a, b) => a + b, 0) / orders.length) : null,
       totalSales: sales.length ? sales.reduce((a, b) => a + b, 0) : null,
     };
@@ -134,9 +145,15 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
   const statsData = calculateStats();
   const tableData = historyData.map((d) => ({
     date: new Date(d.date).toLocaleDateString('en-IN'),
-    orders: valueText(d.data?.metrics?.dashboard?.orders_booked?.value),
-    sales: money(d.data?.metrics?.dashboard?.sales_completed?.value),
+    orders: valueText(d.data?.panel?.orders_booked),
+    sales: money(d.data?.panel?.sales_completed),
   }));
+
+  const historyColumns = [
+    { title: 'Date', dataIndex: 'date', width: 120 },
+    { title: 'Orders', dataIndex: 'orders', align: 'right', width: 100 },
+    { title: 'Sales', dataIndex: 'sales', align: 'right', width: 150 },
+  ];
 
   return <Card style={{ marginBottom: 20 }}>
     <div style={{ marginBottom: 24 }}>
@@ -147,19 +164,18 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
           </Card>
         </Col>)}
       </Row>
-      <div style={{ marginBottom: 16 }}>
-        <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>View period</Text>
-        <Select value={days} onChange={onDaysChange} style={{ width: 180 }} options={[
-          { value: 1, label: 'Yesterday only' },
-          { value: 7, label: 'Last 7 days' },
-          { value: 30, label: 'Last 30 days' },
-        ]} />
+      <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <Text type="secondary" style={{ display: 'block', marginBottom: 8 }}>View period</Text>
+          <Select value={days} onChange={onDaysChange} style={{ width: 180 }} options={[
+            { value: 1, label: 'Yesterday only' },
+            { value: 7, label: 'Last 7 days' },
+            { value: 30, label: 'Last 30 days' },
+          ]} />
+        </div>
+        <Button icon={<DownloadOutlined />} onClick={() => downloadCsv(`snapdeal-history-${days}d.csv`, tableData, historyColumns)}>Download CSV</Button>
       </div>
-      <Table size="small" columns={[
-        { title: 'Date', dataIndex: 'date', width: 120 },
-        { title: 'Orders', dataIndex: 'orders', align: 'right', width: 100 },
-        { title: 'Sales', dataIndex: 'sales', align: 'right', width: 150 },
-      ]} dataSource={tableData} pagination={false} />
+      <Table size="small" columns={historyColumns} dataSource={tableData} pagination={false} />
     </div>
   </Card>;
 }
