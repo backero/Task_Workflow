@@ -90,7 +90,7 @@ async function sendNotification(type, data) {
         <p><strong>Days Stalled:</strong> ${daysStalled} days</p>
         <p><strong>Current Status:</strong> ${kycStatus}</p>
         <p><strong>Last Updated:</strong> ${new Date(lastUpdated).toLocaleString()}</p>
-        <p>⚠️ This client's KYC has been pending for over 7 days. Please follow up.</p>
+        <p>⚠️ This client's KYC has been pending for over 7 days. Please follow up immediately.</p>
       `;
     } else if (type === 'returning_client') {
       const { clientName, lastOrderDate, totalOrderValue } = data;
@@ -101,6 +101,43 @@ async function sendNotification(type, data) {
         <p><strong>Last Order:</strong> ${new Date(lastOrderDate).toLocaleString()}</p>
         <p><strong>Total Past Value:</strong> ₹${totalOrderValue}</p>
         <p>💡 This is a previous client. Consider a special welcome-back offer.</p>
+      `;
+    } else if (type === 'long_time_client') {
+      const { clientName, email, daysWithoutFollowup, lastFollowupDate, createdDate } = data;
+      subject = `⏰ LONG-TIME CLIENT NEEDS FOLLOWUP - ${clientName} (${daysWithoutFollowup} days)`;
+      htmlContent = `
+        <h2 style="color: #ff6b6b;">Client on Website Without Recent Follow-up</h2>
+        <p><strong>Client Name:</strong> ${clientName}</p>
+        <p><strong>Email:</strong> ${email}</p>
+        <p><strong>Days Without Follow-up:</strong> <span style="background: #fff3cd; padding: 5px 10px; border-radius: 3px; font-weight: bold;">${daysWithoutFollowup} days</span></p>
+        <p><strong>Last Follow-up:</strong> ${new Date(lastFollowupDate).toLocaleString()}</p>
+        <p><strong>Client Since:</strong> ${new Date(createdDate).toLocaleString()}</p>
+        <hr>
+        <p>🎯 <strong>ACTION REQUIRED:</strong></p>
+        <ul>
+          <li>Reach out to client immediately</li>
+          <li>Check if they need any assistance</li>
+          <li>Send special offer or discount to re-engage</li>
+          <li>Update follow-up date in system</li>
+        </ul>
+      `;
+    } else if (type === 'upcoming_client') {
+      const { clientName, email, expectedDate, daysUntilVisit, lastOrderValue } = data;
+      subject = `📅 UPCOMING CLIENT ALERT - ${clientName} (Expected in ${daysUntilVisit} days)`;
+      htmlContent = `
+        <h2 style="color: #51cf66;">Client Expected to Visit Soon</h2>
+        <p><strong>Client Name:</strong> ${clientName}</p>
+        <p><strong>Email:</strong> ${email}</p>
+        <p><strong>Expected Visit:</strong> <span style="background: #d3f9d8; padding: 5px 10px; border-radius: 3px; font-weight: bold;">In ${daysUntilVisit} days (${new Date(expectedDate).toLocaleDateString()})</span></p>
+        <p><strong>Past Order Value:</strong> ₹${lastOrderValue}</p>
+        <hr>
+        <p>✅ <strong>PREPARATION REQUIRED:</strong></p>
+        <ul>
+          <li>Prepare inventory for expected order</li>
+          <li>Send reminder 2 days before expected date</li>
+          <li>Have special offer ready if needed</li>
+          <li>Brief team for smooth handling</li>
+        </ul>
       `;
     }
 
@@ -181,6 +218,81 @@ async function checkReturningClients() {
   }
 }
 
+async function checkLongTimeClientsWithoutFollowup() {
+  try {
+    // Find clients on website for >7 days without follow-up
+    const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+    const longTimeClients = await Client.find({
+      status: 'active',
+      lastFollowupDate: { $lt: sevenDaysAgo },
+      createdAt: { $lt: sevenDaysAgo },
+    }).limit(20);
+
+    for (const client of longTimeClients) {
+      const daysWithoutFollowup = Math.floor(
+        (Date.now() - (client.lastFollowupDate?.getTime() || client.createdAt.getTime())) / (1000 * 60 * 60 * 24)
+      );
+
+      console.log(
+        `[KYC Monitor] ⚠️  Long-time Client Without Followup: ${client.name} (${daysWithoutFollowup} days)`
+      );
+
+      await sendNotification('long_time_client', {
+        clientName: client.name,
+        email: client.email,
+        daysWithoutFollowup,
+        lastFollowupDate: client.lastFollowupDate || client.createdAt,
+        createdDate: client.createdAt,
+      });
+    }
+
+    return longTimeClients.length;
+  } catch (error) {
+    console.error('[KYC Monitor] Long-time Client Check Error:', error.message);
+    return 0;
+  }
+}
+
+async function checkUpcomingClientsFromTrend() {
+  try {
+    // Check for clients trending to come in next 7 days based on historical patterns
+    const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+    // Get clients with historical visit patterns in next week
+    const upcomingClients = await Client.find({
+      status: 'active',
+      nextExpectedVisitDate: {
+        $gte: new Date(),
+        $lte: nextWeek,
+      },
+    }).limit(15);
+
+    for (const client of upcomingClients) {
+      const daysUntilVisit = Math.floor(
+        (client.nextExpectedVisitDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+      );
+
+      console.log(
+        `[KYC Monitor] 📅 Upcoming Client Expected: ${client.name} (in ${daysUntilVisit} days)`
+      );
+
+      await sendNotification('upcoming_client', {
+        clientName: client.name,
+        email: client.email,
+        expectedDate: client.nextExpectedVisitDate,
+        daysUntilVisit,
+        lastOrderValue: 0,
+      });
+    }
+
+    return upcomingClients.length;
+  } catch (error) {
+    console.error('[KYC Monitor] Upcoming Client Check Error:', error.message);
+    return 0;
+  }
+}
+
 async function runMonitoringCycle() {
   console.log(
     `\n[KYC Monitor] 📊 Cycle started at ${new Date().toLocaleString()}`
@@ -189,9 +301,11 @@ async function runMonitoringCycle() {
   try {
     const stalledCount = await checkStalledKYCs();
     const returningCount = await checkReturningClients();
+    const longTimeCount = await checkLongTimeClientsWithoutFollowup();
+    const upcomingCount = await checkUpcomingClientsFromTrend();
 
     console.log(
-      `[KYC Monitor] ✅ Cycle complete: ${stalledCount} stalled, ${returningCount} returning`
+      `[KYC Monitor] ✅ Cycle complete: ${stalledCount} stalled | ${returningCount} returning | ${longTimeCount} long-time | ${upcomingCount} upcoming`
     );
   } catch (error) {
     console.error('[KYC Monitor] Cycle Error:', error.message);
@@ -205,7 +319,15 @@ async function start() {
   console.log(
     `[KYC Monitor] ⏱️ Checking every ${CHECK_INTERVAL / 60000} minutes`
   );
-  console.log(`[KYC Monitor] ⚠️ Stalled threshold: 7 days`);
+  console.log('─'.repeat(60));
+  console.log('[KYC Monitor] 📋 MONITORING ENABLED FOR:');
+  console.log('  ✓ Stalled KYC clients (> 7 days pending)');
+  console.log('  ✓ Returning clients (previous orders)');
+  console.log('  ✓ Long-time clients without follow-up (> 7 days)');
+  console.log('  ✓ Upcoming clients (expected in next 7 days)');
+  console.log('─'.repeat(60));
+  console.log('[KYC Monitor] 📧 Notifications sent to: Admin & Production Manager');
+  console.log('─'.repeat(60));
 
   // Run immediately
   await runMonitoringCycle();
