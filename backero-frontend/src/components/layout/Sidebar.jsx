@@ -16,11 +16,8 @@ import { canSeeWhatsAppChats } from '../../pages/crm/WhatsAppChats';
 
 const { Text } = Typography;
 
-// Same hover-expand geometry/easing as the Attendance Tracker admin-web
-// sidebar (apps/admin-web/src/components/Layout.tsx) — collapsed rail
-// floats above content (fixed position) rather than reflowing it, and
-// width/min-width/max-width/box-shadow animate together so antd's own
-// collapse snap doesn't fight the transition.
+// Fixed desktop navigation and the workspace use the same geometry and easing.
+// Layout reserves the rail's live width instead of allowing it to cover content.
 const SIDER_COLLAPSED_WIDTH = 72;
 const SIDER_EXPANDED_WIDTH = 240;
 const SIDER_TRANSITION =
@@ -32,7 +29,7 @@ function MenuIcon({ Icon }) {
 
 export { SIDER_COLLAPSED_WIDTH };
 
-export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
+export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onExpandedChange }) {
   const { user } = useAuthStore();
   const permissions = usePermissions();
   const {
@@ -50,7 +47,23 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
   const collapsed = isMobile ? false : (!hoverExpanded && !pinned);
 
   const handlePinClick = () => {
-    setPinned(!pinned);
+    const nextPinned = !pinned;
+    setPinned(nextPinned);
+    // When unpinned while hovered, the rail stays expanded until mouse leave.
+    onExpandedChange?.(nextPinned || hoverExpanded);
+  };
+
+  const handleMouseEnter = () => {
+    if (isMobile || pinned) return;
+    // Run alongside the local state update so layout cannot overlap for a frame.
+    onExpandedChange?.(true);
+    setHoverExpanded(true);
+  };
+
+  const handleMouseLeave = () => {
+    if (isMobile || pinned) return;
+    onExpandedChange?.(false);
+    setHoverExpanded(false);
   };
 
   const groups = [];
@@ -243,8 +256,8 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
 
   return (
     <div
-      onMouseEnter={() => !isMobile && !pinned && setHoverExpanded(true)}
-      onMouseLeave={() => !isMobile && !pinned && setHoverExpanded(false)}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={handleMouseLeave}
       style={{
         display: 'flex',
         flexDirection: 'column',

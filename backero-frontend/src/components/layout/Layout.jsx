@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
@@ -28,19 +28,22 @@ function getZone(pathname) {
 
 export default function Layout() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [desktopSidebarExpanded, setDesktopSidebarExpanded] = useState(false);
   const location = useLocation();
   const zone = getZone(location.pathname);
+  const handleDesktopSidebarExpansion = useCallback((expanded) => {
+    setDesktopSidebarExpanded(expanded);
+  }, []);
 
   return (
     <div className={`h-screen overflow-hidden bg-page ${zone}`}>
-      {/* Desktop Sidebar — fixed/overlay rail, hover-expands without
-          reflowing content (see Sidebar.jsx), same behavior as the
-          Attendance Tracker admin-web sidebar. */}
+      {/* Desktop navigation stays fixed while the workspace reserves its
+          current width, so expanded navigation never hides page controls. */}
       <aside
         className="hidden lg:block flex-shrink-0"
         style={{ position: 'fixed', insetInlineStart: 0, top: 0, height: '100vh', zIndex: 1100 }}
       >
-        <Sidebar variant="desktop" />
+        <Sidebar variant="desktop" onExpandedChange={handleDesktopSidebarExpansion} />
       </aside>
 
       {/* Mobile Sidebar Overlay */}
@@ -53,12 +56,14 @@ export default function Layout() {
         </div>
       )}
 
-      {/* Main content — constant left margin sized to the collapsed rail
-          only (72px, must match SIDER_COLLAPSED_WIDTH), so the sidebar
-          floats above content when hover-expanded instead of pushing it.
-          A single mounted tree here (toggled by CSS breakpoint, not by
-          conditional rendering) avoids double-mounting the Outlet/queries. */}
-      <div className="flex flex-col h-full overflow-hidden lg:ms-[72px]">
+      {/* One mounted workspace keeps Outlet queries stable. Its desktop offset
+          tracks the fixed sidebar; the mobile drawer remains overlay-only. */}
+      <div
+        className={`flex flex-col h-full overflow-hidden ${
+          desktopSidebarExpanded ? 'lg:ms-[240px]' : 'lg:ms-[72px]'
+        }`}
+        style={{ transition: 'margin-inline-start 0.3s cubic-bezier(0.4, 0, 0.2, 1)' }}
+      >
         <Header onMobileMenuToggle={() => setMobileSidebarOpen(true)} />
         <main className="flex-1 overflow-y-auto p-4 lg:p-6 pb-20 lg:pb-6" style={{ background: '#f5f5f5' }}>
           <div className="w-full animate-page">
