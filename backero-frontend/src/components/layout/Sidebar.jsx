@@ -9,7 +9,7 @@ import {
   Home, ClipboardList, Users, ShoppingBag,
   Box, Zap, BarChart3, Settings, Megaphone,
   Store, Banknote, UsersRound,
-  Wrench, Trophy, Sparkles, X,
+  Wrench, Trophy, Sparkles, X, Pin,
   Fingerprint, ClipboardCheck, Receipt, CalendarOff, Clock, ListTodo, MessageCircle, IdCard, HandCoins,
 } from 'lucide-react';
 import { canSeeWhatsAppChats } from '../../pages/crm/WhatsAppChats';
@@ -43,9 +43,11 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
 
   // Mobile overlay is always fully expanded (no hover-collapse); desktop
   // rail starts collapsed and expands on hover, mirroring the reference.
+  // Pin state allows user to keep sidebar expanded.
   const isMobile = variant === 'mobile';
   const [hoverExpanded, setHoverExpanded] = useState(false);
-  const collapsed = isMobile ? false : !hoverExpanded;
+  const [pinned, setPinned] = useState(false);
+  const collapsed = isMobile ? false : (!hoverExpanded && !pinned);
 
   const groups = [];
 
@@ -109,18 +111,39 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
     deptItems.push({ label: 'Marketplace', icon: Store, children: [
       { label: 'Dashboard', to: '/departments/marketplace' },
       { label: 'Action Center', to: '/marketplace/action-center' },
+      { label: 'Unified View', to: '/marketplace/unified' },
+      { label: 'Alerts', to: '/marketplace/alerts' },
+      { label: 'Analytics', to: '/marketplace/analytics' },
+      { label: 'Trends', to: '/marketplace/trends' },
+      { label: 'Account Returns', to: '/marketplace/account-returns' },
     ]});
     deptItems.push({ label: 'Amazon', icon: Store, children: [
       { label: 'Overview', to: '/amazon/overview' },
-    ]});
-    deptItems.push({ label: 'Meesho', icon: Store, children: [
-      { label: 'Overview', to: '/meesho/overview' },
-    ]});
-    deptItems.push({ label: 'Snapdeal', icon: Store, children: [
-      { label: 'Overview', to: '/snapdeal/overview' },
+      { label: 'Alerts', to: '/amazon/alerts' },
+      { label: 'Analytics', to: '/amazon/analytics' },
+      { label: 'Trends', to: '/amazon/trends' },
+      { label: 'Account Returns', to: '/amazon/account-returns' },
     ]});
     deptItems.push({ label: 'Flipkart', icon: Store, children: [
       { label: 'Overview', to: '/flipkart/overview' },
+      { label: 'Alerts', to: '/flipkart/alerts' },
+      { label: 'Analytics', to: '/flipkart/analytics' },
+      { label: 'Trends', to: '/flipkart/trends' },
+      { label: 'Account Returns', to: '/flipkart/account-returns' },
+    ]});
+    deptItems.push({ label: 'Meesho', icon: Store, children: [
+      { label: 'Overview', to: '/meesho/overview' },
+      { label: 'Alerts', to: '/meesho/alerts' },
+      { label: 'Analytics', to: '/meesho/analytics' },
+      { label: 'Trends', to: '/meesho/trends' },
+      { label: 'Account Returns', to: '/meesho/account-returns' },
+    ]});
+    deptItems.push({ label: 'Snapdeal', icon: Store, children: [
+      { label: 'Overview', to: '/snapdeal/overview' },
+      { label: 'Alerts', to: '/snapdeal/alerts' },
+      { label: 'Analytics', to: '/snapdeal/analytics' },
+      { label: 'Trends', to: '/snapdeal/trends' },
+      { label: 'Account Returns', to: '/snapdeal/account-returns' },
     ]});
   }
   if (can('dept.sales'))       deptItems.push({ label: 'Sales Dept',  to: '/departments/sales',       icon: ShoppingBag });
@@ -204,8 +227,8 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
 
   return (
     <div
-      onMouseEnter={() => !isMobile && setHoverExpanded(true)}
-      onMouseLeave={() => !isMobile && setHoverExpanded(false)}
+      onMouseEnter={() => !isMobile && !pinned && setHoverExpanded(true)}
+      onMouseLeave={() => !isMobile && !pinned && setHoverExpanded(false)}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -242,6 +265,21 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
             opacity: collapsed ? 0 : 1, transition: 'opacity 0.2s ease',
           }}
         />
+        {!isMobile && (
+          <button
+            onClick={() => setPinned(!pinned)}
+            title={pinned ? 'Unpin sidebar' : 'Pin sidebar'}
+            style={{
+              position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
+              background: 'none', border: 'none', cursor: 'pointer', padding: 4,
+              opacity: collapsed ? 0 : 1, transition: 'opacity 0.2s ease',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: pinned ? '#1677ff' : 'rgba(28,25,23,0.5)',
+            }}
+          >
+            <Pin size={16} />
+          </button>
+        )}
         {isMobile && (
           <button
             onClick={onClose}
