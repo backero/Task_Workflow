@@ -116,9 +116,9 @@ Date: ${new Date(expectedDate).toLocaleDateString()}
 
 async function sendNotification(type, data) {
   try {
-    // Get admin and production manager with emails AND phone numbers
+    // Get admin and manager (operation leads) with emails AND phone numbers
     const admins = await User.find({ role: 'admin' });
-    const managers = await User.find({ role: 'production_manager' });
+    const managers = await User.find({ role: 'manager' });
 
     const emailRecipients = [
       ...admins.map(a => a.email),
@@ -401,7 +401,7 @@ async function start() {
   console.log('  ✓ Long-time clients without follow-up (> 7 days)');
   console.log('  ✓ Upcoming clients (expected in next 7 days)');
   console.log('─'.repeat(60));
-  console.log('[KYC Monitor] 📧 Notifications sent to: Admin & Production Manager');
+  console.log('[KYC Monitor] 📧 Notifications sent to: Admin & Manager Roles');
   console.log('─'.repeat(60));
 
   // Run immediately

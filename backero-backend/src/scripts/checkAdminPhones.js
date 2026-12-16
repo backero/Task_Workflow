@@ -17,8 +17,8 @@ async function checkPhones() {
     const admins = await User.find({ role: 'admin' }).select('email phone role name');
     console.log(JSON.stringify(admins, null, 2));
 
-    console.log('\n=== PRODUCTION MANAGERS ===');
-    const managers = await User.find({ role: 'production_manager' }).select('email phone role name');
+    console.log('\n=== MANAGER USERS ===');
+    const managers = await User.find({ role: 'manager' }).select('email phone role name');
     console.log(JSON.stringify(managers, null, 2));
 
     // Update admins with phone if missing
