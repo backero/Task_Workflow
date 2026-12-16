@@ -36,7 +36,7 @@ async function notifyDepartmentMembers(organizationId, departmentName, excludeUs
 }
 const { generateDailyReportPDF } = require('./reportPdf.service');
 const { autoSyncAllOrgs } = require('./googleSheets.service');
-const { TASK_STATUS, LEAD_STATUS, ROLES, ROLE_HIERARCHY, SOCKET_EVENTS } = require('../utils/constants');
+const { TASK_STATUS, LEAD_STATUS, ROLES, ROLE_HIERARCHY, SOCKET_EVENTS, DEPARTMENTS } = require('../utils/constants');
 const logger = require('../utils/logger');
 
 let io;
@@ -69,6 +69,13 @@ const startAutomationEngine = (socketIo) => {
   cron.schedule('30 2 * * *', () => {  // 8 AM IST = 2:30 AM UTC
     runFollowUpReminders().catch(logger.error);
     runOverdueFollowUpCheck().catch(logger.error);
+  });
+
+  // Every day at 9:15 AM IST: a single actionable digest for leadership. This
+  // deliberately targets Admins and the Production Manager so a client cannot
+  // remain unattended just because the assigned sales rep missed the alert.
+  cron.schedule('45 3 * * *', () => {  // 9:15 AM IST = 3:45 AM UTC
+    runLongUnfollowedClientDigest().catch(logger.error);
   });
 
   // Every day at 2 PM IST: midday overdue follow-up check
@@ -286,6 +293,66 @@ const escalateToFounders = async (task, employeeName = 'Team member', excludeId 
       });
     }
   }
+};
+
+// Leadership receives one digest rather than one WhatsApp per client. A client
+// is considered long-unfollowed after five days without a completed contact;
+// dispatched and lost clients are intentionally excluded.
+const runLongUnfollowedClientDigest = async () => {
+  const cutoff = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+  const activeFilter = {
+    status: { $nin: ['Lost', 'Dispatched'] },
+    $or: [
+      { lastContactedAt: { $lt: cutoff } },
+      { lastContactedAt: null, createdAt: { $lt: cutoff } },
+    ],
+  };
+  const organizationIds = await Lead.distinct('organizationId', activeFilter);
+  let digestsSent = 0;
+
+  for (const organizationId of organizationIds) {
+    const clients = await Lead.find({ ...activeFilter, organizationId })
+      .select('name status lastContactedAt createdAt assignedTo')
+      .populate('assignedTo', 'firstName lastName')
+      .sort({ lastContactedAt: 1, createdAt: 1 })
+      .limit(25)
+      .lean();
+    if (!clients.length) continue;
+
+    const recipients = await User.find({
+      organizationId,
+      isActive: true,
+      $or: [
+        { role: { $in: [ROLES.ADMIN, ROLES.FOUNDER, ROLES.CHAIRMAN, ROLES.SUPER_ADMIN] } },
+        { role: ROLES.MANAGER, department: DEPARTMENTS.PRODUCTION },
+      ],
+    }).select('_id');
+    if (!recipients.length) continue;
+
+    const clientLines = clients.slice(0, 6).map((client, index) => {
+      const lastContact = client.lastContactedAt || client.createdAt;
+      const days = Math.max(1, Math.floor((Date.now() - new Date(lastContact).getTime()) / 86400000));
+      const owner = client.assignedTo ? `${client.assignedTo.firstName || ''} ${client.assignedTo.lastName || ''}`.trim() : 'Unassigned';
+      return `${index + 1}. ${client.name} — ${client.status || 'New Lead'} — ${days}d — ${owner}`;
+    });
+    const more = clients.length > 6 ? `\n+${clients.length - 6} more client(s)` : '';
+    const message = `${clients.length} active client(s) have had no follow-up for 5+ days.\n\n${clientLines.join('\n')}${more}\n\nOpen Sample Development and contact the client today.`;
+
+    await Promise.all(recipients.map((recipient) => createNotification({
+      organizationId,
+      recipient: recipient._id,
+      title: 'Client follow-up digest — action required',
+      message,
+      type: 'crm',
+      priority: 'high',
+      actionUrl: '/samples',
+      channels: { inApp: true, whatsapp: true },
+      metadata: { clientCount: clients.length, staleDays: 5 },
+    }, io)));
+    digestsSent += recipients.length;
+  }
+
+  logger.info(`[ClientFollowUpDigest] Sent ${digestsSent} admin/production-manager notification(s)`);
 };
 
 const runStaleLedCheck = async () => {
@@ -1250,4 +1317,4 @@ const runAdminRemindersCheck = async () => {
   }
 };
 
-module.exports = { startAutomationEngine, runOverdueTaskCheck, runTaskUpdateSlaCheck, runWeeklyStockDigest, runMonthlyStockDigest, runOverdueInvoiceCheck, runDailyReport, runOverdueFollowUpCheck, runStaleLedCheck, runWeeklyTeamRewardCheck, runAdminRemindersCheck, runReorderReminderCheck, runRemainderCheck };
+module.exports = { startAutomationEngine, runOverdueTaskCheck, runTaskUpdateSlaCheck, runWeeklyStockDigest, runMonthlyStockDigest, runOverdueInvoiceCheck, runDailyReport, runOverdueFollowUpCheck, runStaleLedCheck, runLongUnfollowedClientDigest, runWeeklyTeamRewardCheck, runAdminRemindersCheck, runReorderReminderCheck, runRemainderCheck };

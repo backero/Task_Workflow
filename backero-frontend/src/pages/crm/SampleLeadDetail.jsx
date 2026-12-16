@@ -797,6 +797,8 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
   // touchpoints happen); each save also pings the client with a WhatsApp acknowledgment.
   const [showFollowUpModal, setShowFollowUpModal] = useState(false);
   const [followUpMaximized, setFollowUpMaximized] = useState(false);
+  const [showWhatsAppFollowUp, setShowWhatsAppFollowUp] = useState(false);
+  const [whatsAppFollowUpMessage, setWhatsAppFollowUpMessage] = useState('');
   const [fuType, setFuType] = useState('call');
   const [fuNotes, setFuNotes] = useState('');
   const [fuNextAction, setFuNextAction] = useState('');
@@ -1012,6 +1014,17 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
       invalidate();
     },
     onError: (e) => toast.error(e.response?.data?.message || 'Failed to save follow-up'),
+  });
+
+  const whatsAppFollowUpMutation = useMutation({
+    mutationFn: (message) => api.post(`/crm/leads/${leadId}/send-update`, { message }),
+    onSuccess: () => {
+      toast.success('WhatsApp follow-up sent to client');
+      setShowWhatsAppFollowUp(false);
+      setWhatsAppFollowUpMessage('');
+      invalidate();
+    },
+    onError: (e) => toast.error(e.response?.data?.message || 'Could not send WhatsApp follow-up'),
   });
 
   const fuTranscribeMutation = useMutation({
@@ -1407,6 +1420,32 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
   const pendingQueries = (queries || []).filter((q) => q.status === 'pending' || q.status === 'in_progress').length;
   const approvedSamples = samples.filter((s) => s.status === 'Approved');
   const openSample = samples.find((s) => s.sampleId === openSampleId);
+  const hasKyc = Boolean(lead?.phone || lead?.whatsapp || lead?.email);
+  const answeredQueries = (queries || []).filter((q) => q.answer || q.status === 'answered' || q.status === 'closed').length;
+  const hasPaidProduct = products.some((p) => ['full_paid', 'paid'].includes(p.paymentStatus));
+  const hasInvoice = samples.some((s) => s.invoiceNumber || s.invoiceUrl || s.invoiceId);
+  const clientJourney = [
+    { key: 'KYC', done: hasKyc, tab: 'Overview' },
+    { key: 'Q&A', done: answeredQueries > 0, tab: 'Q&A' },
+    { key: 'Sample', done: samples.length > 0, tab: 'Samples' },
+    { key: 'Payment', done: hasPaidProduct, tab: 'Invoice' },
+    { key: 'Invoice', done: hasInvoice, tab: 'Invoice' },
+    { key: 'Production', done: Boolean(productionOrderId), tab: 'Orders' },
+  ];
+  const currentJourneyStep = clientJourney.find((step) => !step.done) || clientJourney.at(-1);
+  const openWhatsAppFollowUp = () => {
+    const firstName = (lead?.name || 'there').trim().split(/\s+/)[0];
+    const templates = {
+      KYC: `Hi ${firstName}, thank you for connecting with Backero. To help us move forward, please share the remaining KYC and requirement details when convenient.`,
+      'Q&A': `Hi ${firstName}, we are reviewing your requirement. Please share any questions or product preferences so our team can guide you further.`,
+      Sample: `Hi ${firstName}, your requirement is ready for the sample stage. Please confirm the product details and we will proceed with the sample update.`,
+      Payment: `Hi ${firstName}, the sample is ready for the next step. Please let us know if you need the quotation or payment details again.`,
+      Invoice: `Hi ${firstName}, we are ready to prepare the invoice for your order. Please confirm the billing details and quantity to proceed.`,
+      Production: `Hi ${firstName}, your order is moving through production. We will keep you updated on the next milestone.`,
+    };
+    setWhatsAppFollowUpMessage(templates[currentJourneyStep.key] || `Hi ${firstName}, just following up on your requirement with Backero. Please let us know how we can help.`);
+    setShowWhatsAppFollowUp(true);
+  };
 
   // This panel can open from a row far down a scrollable workspace. Portal it
   // to the document root so ancestor transforms cannot move it below viewport.
@@ -1468,6 +1507,34 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
               <div className="flex items-center justify-end gap-2 flex-wrap">
                 <button onClick={() => setShowEditKyc(true)} className={outlineBtn}>✏️ Edit KYC</button>
               </div>
+
+              <section className="rounded-xl border border-[#d7e6c3] bg-[#f7fbf1] p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-[#4b7320]">Client journey &amp; follow-up</p>
+                    <p className="text-xs text-[#6b6155] mt-1">Current next step: <span className="font-semibold text-[#1c1917]">{currentJourneyStep.key}</span>. Follow up with this client without leaving their workspace.</p>
+                  </div>
+                  <button onClick={openWhatsAppFollowUp} disabled={!lead?.whatsapp && !lead?.phone} className={clsx(accentBtn, 'disabled:cursor-not-allowed')}>
+                    WhatsApp follow-up
+                  </button>
+                </div>
+                <div className="flex gap-2 overflow-x-auto pb-1">
+                  {clientJourney.map((step, index) => (
+                    <button
+                      key={step.key}
+                      type="button"
+                      onClick={() => setTab(step.tab)}
+                      className={clsx(
+                        'flex-shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                        step.done ? 'border-[#a9d18e] bg-[#e2f0d9] text-[#2f6b4f]' : step.key === currentJourneyStep.key ? 'border-[#669c2c] bg-white text-[#4b7320]' : 'border-[#ddd6c4] bg-white text-[#8a8171]'
+                      )}
+                    >
+                      {step.done ? 'Done: ' : `${index + 1}. `}{step.key}
+                    </button>
+                  ))}
+                </div>
+                {!lead?.whatsapp && !lead?.phone && <p className="text-[11px] text-[#a13d34]">Add a phone or WhatsApp number in KYC to send a client follow-up.</p>}
+              </section>
 
               {approvedSamples.length > 0 && !productionOrderId && (
                 <div className={clsx('p-3 rounded-[10px] border', 'bg-[#e2ece5] border-[#c3d9c9]')}>
@@ -2497,6 +2564,35 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
       </div>
 
       {showEditKyc && lead && <EditKycModal lead={lead} onClose={() => { setShowEditKyc(false); invalidate(); }} />}
+
+      {showWhatsAppFollowUp && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-4" onClick={() => setShowWhatsAppFollowUp(false)}>
+          <div className="w-full max-w-lg rounded-2xl border border-[#d7e6c3] bg-[#fbfaf7] shadow-[0_10px_40px_rgba(46,36,27,0.2)]" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-[#e7e2d6] bg-[#f1ede4] px-5 py-4 rounded-t-2xl">
+              <div>
+                <h3 className="font-bold text-[#1c1917]">WhatsApp follow-up</h3>
+                <p className="text-xs text-[#6b6155] mt-0.5">To: {lead?.whatsapp || lead?.phone} · Next step: {currentJourneyStep.key}</p>
+              </div>
+              <button onClick={() => setShowWhatsAppFollowUp(false)} className="text-xl text-[#8a8171] hover:text-[#1c1917]">×</button>
+            </div>
+            <div className="space-y-3 p-5">
+              <p className="text-xs text-[#6b6155]">The message is suggested from the client’s current journey stage. You can edit it before sending.</p>
+              <textarea value={whatsAppFollowUpMessage} onChange={(e) => setWhatsAppFollowUpMessage(e.target.value)} rows={6} className={clsx(inputCls, 'w-full resize-y')} />
+              <div className="flex gap-3">
+                <button type="button" onClick={() => setShowWhatsAppFollowUp(false)} className={clsx(outlineBtn, 'flex-1 justify-center')}>Cancel</button>
+                <button
+                  type="button"
+                  disabled={!whatsAppFollowUpMessage.trim() || whatsAppFollowUpMutation.isPending}
+                  onClick={() => whatsAppFollowUpMutation.mutate(whatsAppFollowUpMessage.trim())}
+                  className={clsx(accentBtn, 'flex-1 justify-center disabled:cursor-not-allowed')}
+                >
+                  {whatsAppFollowUpMutation.isPending ? 'Sending…' : 'Send WhatsApp'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showFollowUpModal && (
         <div className={clsx('fixed inset-0 z-[70] flex items-center justify-center bg-black/40', followUpMaximized ? 'p-0' : 'p-4')} onClick={() => setShowFollowUpModal(false)}>
