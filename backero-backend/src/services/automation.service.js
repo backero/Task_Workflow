@@ -17,7 +17,7 @@ const { runDocumentExpiryReminders } = require('./documentWallet.service');
 const {
   sendTaskOverdueEmployee, sendTaskOverdueManager, sendInProgressLeadUpdate, sendActiveClientStageUpdate,
   sendOverdueFollowUpRepAlert, sendStaleLeadManagerAlert, sendTasksDueTodaySummary, sendTeamTaskOverdueAlert,
-  sendDailyReportSummary, sendDailyReportMarketplace, sendDailyReportPDF, sendReorderOfferReminder,
+  sendDailyReportSummary, sendDailyReportMarketplace, sendDailyReportPDF, sendGenericAlert, sendReorderOfferReminder,
 } = require('./whatsappCloud.service');
 
 // Individual DMs replace the old WhatsApp-group broadcast (Cloud API can't send to groups at all).
@@ -851,6 +851,10 @@ const runDailyReport = async (targetPhones = null) => {
       newLeadsToday,
       leadsWonToday,
       activeLeads,
+      leadStageStats,
+      leadsUpdatedToday,
+      overdueLeadFollowUps,
+      staleLeadsFiveDays,
       todayIncome,
       todayExpense,
       lowStockCount,
@@ -874,6 +878,31 @@ const runDailyReport = async (targetPhones = null) => {
       safe(require('../models/Lead').countDocuments({ organizationId: org._id, createdAt: { $gte: today, $lte: todayEnd } })),
       safe(require('../models/Lead').countDocuments({ organizationId: org._id, status: 'Payment Pending', updatedAt: { $gte: today } })),
       safe(require('../models/Lead').countDocuments({ organizationId: org._id, status: { $nin: ['Payment Pending', 'Lost'] } })),
+      safe(require('../models/Lead').aggregate([
+        { $match: { organizationId: org._id } },
+        { $group: { _id: { $ifNull: ['$status', 'Unstaged'] }, count: { $sum: 1 } } },
+        { $sort: { count: -1, _id: 1 } },
+      ])),
+      safe(require('../models/Lead').countDocuments({
+        organizationId: org._id,
+        $or: [
+          { lastContactedAt: { $gte: today, $lte: todayEnd } },
+          { updatedAt: { $gte: today, $lte: todayEnd } },
+        ],
+      })),
+      safe(require('../models/Lead').countDocuments({
+        organizationId: org._id,
+        status: { $nin: ['Lost', 'Dispatched'] },
+        nextFollowUpAt: { $lt: new Date() },
+      })),
+      safe(require('../models/Lead').countDocuments({
+        organizationId: org._id,
+        status: { $nin: ['Lost', 'Dispatched'] },
+        $or: [
+          { lastContactedAt: { $lt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000) } },
+          { lastContactedAt: null, createdAt: { $lt: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000) } },
+        ],
+      })),
       safe(Transaction.aggregate([
         { $match: { organizationId: org._id, type: 'income', date: { $gte: today, $lte: todayEnd } } },
         { $group: { _id: null, total: { $sum: '$amount' } } },
@@ -1027,6 +1056,10 @@ const runDailyReport = async (targetPhones = null) => {
       newLeadsToday: newLeadsToday || 0,
       leadsWonToday: leadsWonToday || 0,
       activeLeads: activeLeads || 0,
+      leadStageStats: leadStageStats || [],
+      leadsUpdatedToday: leadsUpdatedToday || 0,
+      overdueLeadFollowUps: overdueLeadFollowUps || 0,
+      staleLeadsFiveDays: staleLeadsFiveDays || 0,
       incomeToday: (todayIncome || [])[0]?.total || 0,
       expenseToday: (todayExpense || [])[0]?.total || 0,
       lowStockCount: lowStockCount || 0,
@@ -1061,11 +1094,17 @@ const runDailyReport = async (targetPhones = null) => {
       platformSummaryLine: reportData.platformSummaryLine,
       platformRevenueBreakdown: platformRevenueBreakdown || 'No live data',
     };
+    const marketplaceOrders = Object.values(liveAutomationData || {}).reduce((total, platform) => total + (Number(platform.orders) || 0), 0);
+    const dailyLeadershipSummary = [
+      `Tasks: ${reportData.tasksCompleted} done, ${reportData.tasksInProgress} active, ${reportData.tasksOverdue} overdue`,
+      `Marketplace: INR ${(reportData.marketplaceToday?.totalSales || 0).toLocaleString('en-IN')} sales, ${marketplaceOrders} orders, CTR ${(reportData.marketplaceToday?.ctr || 0).toFixed(2)}%, CVR ${(reportData.marketplaceToday?.cvr || 0).toFixed(2)}%`,
+      `Leads: ${reportData.newLeadsToday} new, ${reportData.leadsUpdatedToday} updated, ${reportData.activeLeads} active, ${reportData.overdueLeadFollowUps} follow-ups overdue, ${reportData.staleLeadsFiveDays} stale 5+d`,
+      `Operations: ${reportData.lowStockCount} low-stock, ${reportData.activeProductionOrders} in production`,
+    ].join(' | ');
 
     if (targetPhones && targetPhones.length > 0) {
       for (const phone of targetPhones) {
-        await sendDailyReportSummary(phone, reportData).catch((err) => logger.error(`[DailyReport] summary send failed for +${phone}: ${err.message}`));
-        await sendDailyReportMarketplace(phone, marketplaceReportData).catch((err) => logger.error(`[DailyReport] marketplace send failed for +${phone}: ${err.message}`));
+        await sendGenericAlert(phone, { title: `Daily Leadership Digest — ${reportDate}`, message: dailyLeadershipSummary, actionUrl: '/dashboard/founder' }).catch((err) => logger.error(`[DailyReport] digest send failed for +${phone}: ${err.message}`));
         if (pdfResult) await sendDailyReportPDF(phone, pdfResult.buffer, pdfResult.fileName, reportDate).catch((err) => logger.error(`[DailyReport] PDF send failed for +${phone}: ${err.message}`));
       }
     } else {
@@ -1091,8 +1130,7 @@ const runDailyReport = async (targetPhones = null) => {
 
         const adminPhone = admin.whatsapp || admin.phone;
         if (adminPhone) {
-          await sendDailyReportSummary(adminPhone, reportData).catch((err) => logger.error(`[DailyReport] summary send failed for +${adminPhone}: ${err.message}`));
-          await sendDailyReportMarketplace(adminPhone, marketplaceReportData).catch((err) => logger.error(`[DailyReport] marketplace send failed for +${adminPhone}: ${err.message}`));
+          await sendGenericAlert(adminPhone, { title: `Daily Leadership Digest — ${reportDate}`, message: dailyLeadershipSummary, actionUrl: '/dashboard/founder' }).catch((err) => logger.error(`[DailyReport] digest send failed for +${adminPhone}: ${err.message}`));
           if (pdfResult) await sendDailyReportPDF(adminPhone, pdfResult.buffer, pdfResult.fileName, reportDate).catch((err) => logger.error(`[DailyReport] PDF send failed for +${adminPhone}: ${err.message}`));
         }
       }

@@ -52,6 +52,7 @@ const generateDailyReportPDF = async (reportData) => {
     orgName = 'Organisation', date = '',
     tasksCompleted = 0, tasksOverdue = 0, tasksPendingApproval = 0, tasksInProgress = 0, totalTasks = 0,
     newLeadsToday = 0, leadsWonToday = 0, activeLeads = 0,
+    leadStageStats = [], leadsUpdatedToday = 0, overdueLeadFollowUps = 0, staleLeadsFiveDays = 0,
     incomeToday = 0, expenseToday = 0,
     lowStockCount = 0, activeProductionOrders = 0,
     topPerformerName = null, topPerformerCount = 0,
@@ -286,6 +287,27 @@ const generateDailyReportPDF = async (reportData) => {
       { label: 'Low Stock Items',   value: lowStockCount,         color: C.danger  },
       { label: 'Active Production', value: activeProductionOrders,color: C.purple  },
     ].forEach((b, i) => statBox(doc, b.label, b.value, 40 + i * (bw5b + 4), y, bw5b, b.color));
+    y += 62;
+
+    // Lead journey health turns the raw CRM count into an actionable daily
+    // follow-up view for leadership.
+    if (y > 690) { y = newPage(doc, orgName, date); }
+    const leadStageLine = leadStageStats.length
+      ? leadStageStats.map((stage) => `${stage._id || 'Unstaged'}: ${stage.count}`).join('  |  ')
+      : 'No lead-stage data available.';
+    doc.fillColor(C.primary).fontSize(8).font('Helvetica-Bold')
+       .text('LEAD JOURNEY HEALTH', 40, y, { lineBreak: false });
+    y += 14;
+    doc.rect(40, y, 515, 20).fill(C.lightGray).stroke(C.border);
+    doc.fillColor(C.gray).fontSize(7.5).font('Helvetica')
+       .text(leadStageLine, 46, y + 6, { width: 502, lineBreak: false, ellipsis: true });
+    y += 27;
+    const leadHealthWidth = Math.floor((515 - 8) / 3);
+    [
+      { label: 'Leads Updated Today', value: leadsUpdatedToday, color: C.success },
+      { label: 'Follow-ups Overdue', value: overdueLeadFollowUps, color: overdueLeadFollowUps ? C.danger : C.success },
+      { label: 'Stale 5+ Days', value: staleLeadsFiveDays, color: staleLeadsFiveDays ? C.warning : C.success },
+    ].forEach((box, index) => statBox(doc, box.label, box.value, 40 + index * (leadHealthWidth + 4), y, leadHealthWidth, box.color));
     y += 62;
 
     // ── TEAM ACTIVITY TODAY ──────────────────────────────────────────────────
