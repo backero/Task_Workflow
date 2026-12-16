@@ -839,13 +839,12 @@ export default function SampleProduction() {
                     <th className="px-4 py-2.5">Stage</th>
                     <th className="px-4 py-2.5">Payment</th>
                     <th className="px-4 py-2.5">Assigned To</th>
-                    <th className="px-4 py-2.5">In-charge</th>
                     <th className="px-4 py-2.5"></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {isLoading && <tr><td colSpan={11} className="px-4 py-8 text-center text-[#8a8171] text-xs">Loading…</td></tr>}
-                  {!isLoading && sortedKycRows.length === 0 && <tr><td colSpan={11} className="px-4 py-8 text-center text-[#8a8171] text-xs">No new leads right now.</td></tr>}
+                  {isLoading && <tr><td colSpan={10} className="px-4 py-8 text-center text-[#8a8171] text-xs">Loading…</td></tr>}
+                  {!isLoading && sortedKycRows.length === 0 && <tr><td colSpan={10} className="px-4 py-8 text-center text-[#8a8171] text-xs">No new leads right now.</td></tr>}
                   {sortedKycRows.map((l) => (
                     <tr
                       key={l._id}
@@ -887,26 +886,6 @@ export default function SampleProduction() {
                             <option key={u._id} value={u._id}>{`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}</option>
                           ))}
                         </select>
-                      </td>
-                      <td className="px-4 py-2.5">
-                        {canAssign ? (
-                          <select
-                            value={l.inCharge?._id || l.inCharge || ''}
-                            onChange={(e) => inChargeMutation.mutate({ leadId: l._id, inCharge: e.target.value })}
-                            disabled={inChargeMutation.isPending}
-                            title="Owns this client end-to-end through Dispatch"
-                            className="text-[11px] text-[#6b6155] border border-[#ddd6c4] rounded-lg px-1.5 py-1 bg-white disabled:opacity-50 max-w-[140px]"
-                          >
-                            <option value="">Unassigned</option>
-                            {productionInCharge.map((u) => (
-                              <option key={u._id} value={u._id}>{`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}</option>
-                            ))}
-                          </select>
-                        ) : (
-                          <span className="text-[11px] text-[#6b6155]" title="Only admin, Naventhra, or Vignesh can change who is In-Charge">
-                            {l.inCharge ? `${l.inCharge.firstName || ''} ${l.inCharge.lastName || ''}`.trim() || l.inCharge.email : 'Unassigned'}
-                          </span>
-                        )}
                       </td>
                       <td className="px-4 py-2.5 text-right whitespace-nowrap">
                         <button
