@@ -594,18 +594,6 @@ export default function SampleProduction() {
     onError: (e) => toast.error(e.response?.data?.message || 'Failed to unassign'),
   });
 
-  // In-charge — set at KYC, from the whole Production department — carries through as the
-  // production order's owner and pre-fills Team Assignment once this lead reaches production
-  // (see lead.inCharge in Lead.js / crm.controller.js's linkProduction & linkSampleProduction).
-  const productionInCharge = (orgUsers || []).filter((u) => u.department === 'Production' && u.isActive !== false);
-  const inChargeMutation = useMutation({
-    mutationFn: ({ leadId, inCharge }) => api.put(`/crm/leads/${leadId}`, { inCharge }),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['sample-production'] });
-      qc.invalidateQueries({ queryKey: ['crm'] });
-    },
-    onError: (e) => toast.error(e.response?.data?.message || 'Failed to set in-charge'),
-  });
 
   const connectProductMutation = useMutation({
     mutationFn: ({ leadId, product }) => api.post(`/crm/leads/${leadId}/products`, { name: product.name, catalogProductId: product._id, productId: product.code }),
