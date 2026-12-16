@@ -6,38 +6,54 @@ const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost/backero';
 const STALLED_THRESHOLD = 7 * 24 * 60 * 60 * 1000; // 7 days in ms
 const CHECK_INTERVAL = 60 * 60 * 1000; // 1 hour
 
-// Schemas
-const kycSchema = new mongoose.Schema({
-  clientId: String,
-  clientName: String,
-  email: String,
-  phone: String,
-  status: String,
-  createdAt: Date,
-  updatedAt: Date,
-  verifiedAt: Date,
-  rejectionReason: String,
-}, { collection: 'kycs' });
+// Get models - use existing or create new
+let KYC, Client, User;
 
-const clientSchema = new mongoose.Schema({
-  name: String,
-  email: String,
-  phone: String,
-  status: String,
-  createdAt: Date,
-  lastFollowupDate: Date,
-  nextExpectedVisitDate: Date,
-}, { collection: 'clients' });
+function initModels() {
+  // Try to get existing models, fallback to creating new ones
+  try {
+    KYC = mongoose.model('KYC');
+  } catch {
+    const kycSchema = new mongoose.Schema({
+      clientId: String,
+      clientName: String,
+      email: String,
+      phone: String,
+      status: String,
+      createdAt: Date,
+      updatedAt: Date,
+      verifiedAt: Date,
+      rejectionReason: String,
+    }, { collection: 'kycs' });
+    KYC = mongoose.model('KYC', kycSchema);
+  }
 
-const userSchema = new mongoose.Schema({
-  email: String,
-  role: String,
-  organizationId: mongoose.Schema.Types.ObjectId,
-}, { collection: 'users' });
+  try {
+    Client = mongoose.model('Client');
+  } catch {
+    const clientSchema = new mongoose.Schema({
+      name: String,
+      email: String,
+      phone: String,
+      status: String,
+      createdAt: Date,
+      lastFollowupDate: Date,
+      nextExpectedVisitDate: Date,
+    }, { collection: 'clients' });
+    Client = mongoose.model('Client', clientSchema);
+  }
 
-const KYC = mongoose.model('KYC', kycSchema);
-const Client = mongoose.model('Client', clientSchema);
-const User = mongoose.model('User', userSchema);
+  try {
+    User = mongoose.model('User');
+  } catch {
+    const userSchema = new mongoose.Schema({
+      email: String,
+      role: String,
+      organizationId: mongoose.Schema.Types.ObjectId,
+    }, { collection: 'users' });
+    User = mongoose.model('User', userSchema);
+  }
+}
 
 async function connectDB() {
   try {
@@ -45,6 +61,7 @@ async function connectDB() {
       useNewUrlParser: true,
       useUnifiedTopology: true,
     });
+    initModels();
     console.log('[KYC Monitor] Connected to MongoDB');
   } catch (error) {
     console.error('[KYC Monitor] DB Connection Error:', error.message);
