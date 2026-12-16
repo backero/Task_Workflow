@@ -37,7 +37,7 @@ async function nextUsageNumber(orgId, type) {
   return `${prefix}-${String(count + 1).padStart(4, '0')}`;
 }
 
-// Alerts Production department managers + all admins (WhatsApp + in-app) the
+// Alerts Production and Marketplace department managers + all admins (WhatsApp + in-app) the
 // moment a product's stock crosses from above minStockLevel to at/below it.
 // Pass the stock value from BEFORE this mutation as previousStock — fires only
 // on the crossing, not on every subsequent deduction while already low.
@@ -50,6 +50,7 @@ async function notifyIfLowStockCrossed(product, previousStock, organizationId, i
     isActive: true,
     $or: [
       { department: DEPARTMENTS.PRODUCTION, role: ROLES.MANAGER },
+      { department: DEPARTMENTS.MARKETPLACE, role: ROLES.MANAGER },
       { role: { $in: [ROLES.ADMIN, ROLES.SUPER_ADMIN, ROLES.FOUNDER, ROLES.CHAIRMAN] } },
     ],
   }).select('_id');
