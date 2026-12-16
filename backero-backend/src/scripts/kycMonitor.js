@@ -197,35 +197,22 @@ async function sendNotification(type, data) {
       `;
     }
 
-    // Send Email Notifications
-    let emailsSent = 0;
-    for (const email of emailRecipients) {
-      try {
-        await emailTransporter.sendMail({
-          from: process.env.EMAIL_USER || 'backeroindia@gmail.com',
-          to: email,
-          subject,
-          html: htmlContent,
-        });
-        emailsSent++;
-      } catch (err) {
-        console.error(`[KYC Monitor] Email send failed for ${email}:`, err.message);
-      }
-    }
-
-    // Send WhatsApp Notifications
+    // Send WhatsApp Notifications ONLY (Email disabled for speed)
     let whatsappSent = 0;
     const whatsappMessage = formatWhatsAppMessage(type, data);
     for (const phone of phoneRecipients) {
       try {
         const sent = await whatsappCloud.sendText(phone, whatsappMessage);
-        if (sent) whatsappSent++;
+        if (sent) {
+          whatsappSent++;
+          console.log(`[KYC Monitor] 💬 WhatsApp sent to: ${phone}`);
+        }
       } catch (err) {
         console.error(`[KYC Monitor] WhatsApp send failed for ${phone}:`, err.message);
       }
     }
 
-    console.log(`[KYC Monitor] ✅ Notification sent: ${type} (📧 ${emailsSent} emails, 💬 ${whatsappSent} WhatsApp)`);
+    console.log(`[KYC Monitor] ✅ Notification sent: ${type} (💬 ${whatsappSent} WhatsApp instant)`);
   } catch (error) {
     console.error('[KYC Monitor] Email Error:', error.message);
   }
