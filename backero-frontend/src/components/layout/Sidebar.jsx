@@ -127,34 +127,17 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onEx
   if (can('dept.marketplace')) {
     deptItems.push({ label: 'Marketplace', icon: Store, children: [
       { label: 'Dashboard', to: '/departments/marketplace' },
-      { label: 'Trends', to: '/marketplace/trends' },
       { label: 'Amazon', children: [
         { label: 'Overview', to: '/amazon/overview' },
-        { label: 'Alerts', to: '/amazon/alerts' },
-        { label: 'Analytics', to: '/amazon/analytics' },
-        { label: 'Trends', to: '/amazon/trends' },
-        { label: 'Account Returns', to: '/amazon/account-returns' },
       ]},
       { label: 'Flipkart', children: [
         { label: 'Overview', to: '/flipkart/overview' },
-        { label: 'Alerts', to: '/flipkart/alerts' },
-        { label: 'Analytics', to: '/flipkart/analytics' },
-        { label: 'Trends', to: '/flipkart/trends' },
-        { label: 'Account Returns', to: '/flipkart/account-returns' },
       ]},
       { label: 'Meesho', children: [
         { label: 'Overview', to: '/meesho/overview' },
-        { label: 'Alerts', to: '/meesho/alerts' },
-        { label: 'Analytics', to: '/meesho/analytics' },
-        { label: 'Trends', to: '/meesho/trends' },
-        { label: 'Account Returns', to: '/meesho/account-returns' },
       ]},
       { label: 'Snapdeal', children: [
         { label: 'Overview', to: '/snapdeal/overview' },
-        { label: 'Alerts', to: '/snapdeal/alerts' },
-        { label: 'Analytics', to: '/snapdeal/analytics' },
-        { label: 'Trends', to: '/snapdeal/trends' },
-        { label: 'Account Returns', to: '/snapdeal/account-returns' },
       ]},
     ]});
   }
