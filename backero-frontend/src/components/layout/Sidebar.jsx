@@ -127,12 +127,7 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onEx
   if (can('dept.marketplace')) {
     deptItems.push({ label: 'Marketplace', icon: Store, children: [
       { label: 'Dashboard', to: '/departments/marketplace' },
-      { label: 'Action Center', to: '/marketplace/action-center' },
-      { label: 'Unified View', to: '/marketplace/unified' },
-      { label: 'Alerts', to: '/marketplace/alerts' },
-      { label: 'Analytics', to: '/marketplace/analytics' },
       { label: 'Trends', to: '/marketplace/trends' },
-      { label: 'Account Returns', to: '/marketplace/account-returns' },
       { label: 'Amazon', children: [
         { label: 'Overview', to: '/amazon/overview' },
         { label: 'Alerts', to: '/amazon/alerts' },
