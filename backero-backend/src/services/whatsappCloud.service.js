@@ -398,14 +398,22 @@ async function sendTeamTaskOverdueAlert(phone, { department, title, employeeName
 // {{1}} title, {{2}} message (truncated to keep template body within Meta's length limit)
 // button: dynamic URL suffix {{1}} = actionUrl path (e.g. "/tasks/abc123")
 async function sendGenericAlert(phone, { title, message, actionUrl }) {
-  const truncated = (message || '').length > 300 ? `${message.slice(0, 297)}...` : (message || '');
+  // Meta template variables reject line breaks, tabs, and runs of whitespace.
+  // Notifications often contain human-readable multi-line summaries, so make
+  // the value safe at this shared gateway instead of forcing every caller to
+  // flatten its own message.
+  const templateText = (value, fallback = '') => String(value || fallback)
+    .replace(/\s+/g, ' ')
+    .trim();
+  const safeMessage = templateText(message, 'Open the app for details.');
+  const truncated = safeMessage.length > 300 ? `${safeMessage.slice(0, 297)}...` : safeMessage;
   const urlSuffix = (actionUrl || '').replace(/^\/+/, ''); // template's button URL already ends in "/{{1}}"
   return sendTemplate(phone, 'backero_alert', [
     {
       type: 'body',
       parameters: [
-        { type: 'text', text: title || 'Backero Alert' },
-        { type: 'text', text: truncated || 'Open the app for details.' },
+        { type: 'text', text: templateText(title, 'Backero Alert') },
+        { type: 'text', text: truncated },
       ],
     },
     {
