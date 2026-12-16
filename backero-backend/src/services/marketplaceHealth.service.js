@@ -21,7 +21,9 @@ async function alertMissingMarketplaceCaptures(io) {
       organizationId, recipient: admin._id, type: 'system', priority: 'high',
       title: 'Marketplace daily capture needs attention',
       message: `No real ${missing.join(', ')} capture was saved for ${today}. Sign in or restore the affected seller session.`,
-      actionUrl: '/marketplace/trends', channels: { inApp: true },
+      // A missing daily seller capture blocks truthful history and Sheets
+      // exports, so surface it through WhatsApp as well as the in-app bell.
+      actionUrl: '/departments/marketplace', channels: { inApp: true, whatsapp: true },
       metadata: { kind: 'marketplace_capture_missing', date: today, missing },
     }, io)));
   }
