@@ -32,7 +32,7 @@ function MenuIcon({ Icon }) {
 
 export { SIDER_COLLAPSED_WIDTH };
 
-export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onPinChange }) {
+export default function Sidebar({ variant = 'desktop', onNavigate, onClose }) {
   const { user } = useAuthStore();
   const permissions = usePermissions();
   const {
@@ -50,9 +50,7 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onPi
   const collapsed = isMobile ? false : (!hoverExpanded && !pinned);
 
   const handlePinClick = () => {
-    const newPinned = !pinned;
-    setPinned(newPinned);
-    onPinChange?.(newPinned);
+    setPinned(!pinned);
   };
 
   const groups = [];
