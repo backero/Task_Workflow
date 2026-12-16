@@ -157,6 +157,10 @@ function standardKpis(platform, snapshot) {
     },
     flipkart: {
       orders: ['home.new_orders', 'home.units_today'], sales: ['home.sales_today'],
+      // Seller Hub exposes advertising impressions as `ads.views`, not
+      // `ads.impressions`. Keep this paired with the same ads click/CTR/CVR
+      // window so the rate is never calculated from unrelated traffic data.
+      impressions: ['ads.views'], clicks: ['ads.clicks'], ctr: ['ads.ctr_pct'], cvr: ['ads.cvr_pct'],
       data: {
         orders: ['account_metrics.home.new_orders', 'account_metrics.home.units_today', 'account_metrics.business_health.units_7d'],
         sales: ['account_metrics.home.sales_today', 'account_metrics.business_health.sales_7d'],
@@ -168,6 +172,10 @@ function standardKpis(platform, snapshot) {
     },
     meesho: {
       orders: ['home.daily_orders'], sales: [],
+      // This is the only true daily traffic counter currently exposed by the
+      // Supplier Panel. Clicks and conversion remain blank until Meesho
+      // exposes same-window daily values; do not combine it with 30-day ads.
+      impressions: ['home.daily_views'],
       data: {
         orders: ['account_metrics.home.daily_orders', 'kpis.orders_7d'],
         sales: ['account_metrics.home.daily_sales', 'kpis.sales_7d'],
@@ -178,7 +186,11 @@ function standardKpis(platform, snapshot) {
       },
     },
     snapdeal: {
-      orders: [], sales: [],
+      // The current connector records the panel headline under dashboard.*;
+      // older mirrors used week/panel.*. Read both so historical Sheet rows
+      // retain genuine values regardless of connector version.
+      orders: ['dashboard.orders_processed', 'dashboard.orders_booked'], sales: ['dashboard.sales_completed'],
+      impressions: ['ads.impressions'], clicks: ['ads.clicks'],
       data: {
         orders: ['week.orders', 'panel.orders_processed'],
         sales: ['week.revenue', 'panel.sales_completed'],
@@ -192,11 +204,11 @@ function standardKpis(platform, snapshot) {
   const dataPaths = dailyKeys.data || {};
   const orders = firstSnapshotNumber(snapshot, dailyKeys.orders, dataPaths.orders);
   const sales = firstSnapshotNumber(snapshot, dailyKeys.sales, dataPaths.sales);
-  const impressions = firstSnapshotNumber(snapshot, ['ads.impressions', 'advertising.impressions'], dataPaths.impressions);
-  const clicks = firstSnapshotNumber(snapshot, ['ads.clicks', 'advertising.clicks', 'traffic.clicks'], dataPaths.clicks);
-  const ctr = firstSnapshotNumber(snapshot, ['ads.ctr', 'ads.ctr_pct', 'advertising.ctr', 'traffic.ctr'], dataPaths.ctr);
+  const impressions = firstSnapshotNumber(snapshot, [...(dailyKeys.impressions || []), 'ads.impressions', 'advertising.impressions'], dataPaths.impressions);
+  const clicks = firstSnapshotNumber(snapshot, [...(dailyKeys.clicks || []), 'ads.clicks', 'advertising.clicks', 'traffic.clicks'], dataPaths.clicks);
+  const ctr = firstSnapshotNumber(snapshot, [...(dailyKeys.ctr || []), 'ads.ctr', 'ads.ctr_pct', 'advertising.ctr', 'traffic.ctr'], dataPaths.ctr);
   const cvr = firstSnapshotNumber(snapshot, [
-    'ads.cvr', 'ads.cvr_pct', 'advertising.cvr', 'business_reports.unit_session_percentage',
+    ...(dailyKeys.cvr || []), 'ads.cvr', 'ads.cvr_pct', 'advertising.cvr', 'business_reports.unit_session_percentage',
   ], dataPaths.cvr);
   return [
     orders ?? '', sales ?? '', impressions ?? '', clicks ?? '',
