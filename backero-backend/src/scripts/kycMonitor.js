@@ -1,6 +1,7 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const nodemailer = require('nodemailer');
+const whatsappCloud = require('../services/whatsappCloud.service');
 
 const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost/backero';
 const STALLED_THRESHOLD = 7 * 24 * 60 * 60 * 1000; // 7 days in ms
@@ -63,19 +64,74 @@ async function connectDB() {
   }
 }
 
+function formatWhatsAppMessage(type, data) {
+  if (type === 'stalled_kyc') {
+    const { clientName, daysStalled, kycStatus, lastUpdated } = data;
+    return `🔴 *KYC STALLED ALERT*
+
+Client: *${clientName}*
+Days Stalled: *${daysStalled} days*
+Status: ${kycStatus}
+Last Updated: ${new Date(lastUpdated).toLocaleDateString()}
+
+⚠️ This client's KYC has been pending for over 7 days.
+Please follow up immediately.`;
+  } else if (type === 'returning_client') {
+    const { clientName, lastOrderDate, totalOrderValue } = data;
+    return `✅ *RETURNING CLIENT ALERT*
+
+Client: *${clientName}*
+Last Order: ${new Date(lastOrderDate).toLocaleDateString()}
+Past Value: ₹${totalOrderValue}
+
+💡 This is a previous client. Consider a special welcome-back offer.`;
+  } else if (type === 'long_time_client') {
+    const { clientName, daysWithoutFollowup, lastFollowupDate } = data;
+    return `⏰ *LONG-TIME CLIENT - NO FOLLOWUP*
+
+Client: *${clientName}*
+Days Without Follow-up: *${daysWithoutFollowup} days*
+Last Follow-up: ${new Date(lastFollowupDate).toLocaleDateString()}
+
+🎯 ACTION REQUIRED:
+• Reach out to client immediately
+• Check if they need assistance
+• Send special offer/discount
+• Update follow-up status`;
+  } else if (type === 'upcoming_client') {
+    const { clientName, expectedDate, daysUntilVisit } = data;
+    return `📅 *UPCOMING CLIENT ALERT*
+
+Client: *${clientName}*
+Expected Visit: *In ${daysUntilVisit} days*
+Date: ${new Date(expectedDate).toLocaleDateString()}
+
+✅ PREPARE NOW:
+• Confirm inventory availability
+• Brief your team
+• Have special offer ready`;
+  }
+  return 'Alert from KYC Monitor';
+}
+
 async function sendNotification(type, data) {
   try {
-    // Get admin and production manager emails
+    // Get admin and production manager with emails AND phone numbers
     const admins = await User.find({ role: 'admin' });
     const managers = await User.find({ role: 'production_manager' });
 
-    const recipients = [
+    const emailRecipients = [
       ...admins.map(a => a.email),
       ...managers.map(m => m.email),
     ].filter(Boolean);
 
-    if (!recipients.length) {
-      console.log('[KYC Monitor] No admin/manager emails found');
+    const phoneRecipients = [
+      ...admins.map(a => a.phone),
+      ...managers.map(m => m.phone),
+    ].filter(Boolean);
+
+    if (!emailRecipients.length && !phoneRecipients.length) {
+      console.log('[KYC Monitor] No admin/manager contacts found');
       return;
     }
 
@@ -141,16 +197,35 @@ async function sendNotification(type, data) {
       `;
     }
 
-    for (const email of recipients) {
-      await emailTransporter.sendMail({
-        from: process.env.EMAIL_USER || 'backeroindia@gmail.com',
-        to: email,
-        subject,
-        html: htmlContent,
-      });
+    // Send Email Notifications
+    let emailsSent = 0;
+    for (const email of emailRecipients) {
+      try {
+        await emailTransporter.sendMail({
+          from: process.env.EMAIL_USER || 'backeroindia@gmail.com',
+          to: email,
+          subject,
+          html: htmlContent,
+        });
+        emailsSent++;
+      } catch (err) {
+        console.error(`[KYC Monitor] Email send failed for ${email}:`, err.message);
+      }
     }
 
-    console.log(`[KYC Monitor] ✅ Notification sent: ${type}`);
+    // Send WhatsApp Notifications
+    let whatsappSent = 0;
+    const whatsappMessage = formatWhatsAppMessage(type, data);
+    for (const phone of phoneRecipients) {
+      try {
+        const sent = await whatsappCloud.sendText(phone, whatsappMessage);
+        if (sent) whatsappSent++;
+      } catch (err) {
+        console.error(`[KYC Monitor] WhatsApp send failed for ${phone}:`, err.message);
+      }
+    }
+
+    console.log(`[KYC Monitor] ✅ Notification sent: ${type} (📧 ${emailsSent} emails, 💬 ${whatsappSent} WhatsApp)`);
   } catch (error) {
     console.error('[KYC Monitor] Email Error:', error.message);
   }
