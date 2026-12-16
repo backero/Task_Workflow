@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format, formatDistanceToNowStrict } from 'date-fns';
@@ -1407,7 +1408,9 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
   const approvedSamples = samples.filter((s) => s.status === 'Approved');
   const openSample = samples.find((s) => s.sampleId === openSampleId);
 
-  return (
+  // This panel can open from a row far down a scrollable workspace. Portal it
+  // to the document root so ancestor transforms cannot move it below viewport.
+  return createPortal(
     <div className={clsx('fixed inset-0 z-[70] flex items-center justify-center', maximized ? 'p-0' : 'p-4')}>
       <div className="absolute inset-0 bg-[#1c1917]/50 backdrop-blur-sm" onClick={onClose} />
       <div className={clsx('relative bg-[#fbfaf7] shadow-[0_10px_40px_rgba(46,36,27,0.16)] border border-[#ddd6c4] flex flex-col',
@@ -2900,6 +2903,7 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
           </div>
         </div>
       )}
-    </div>
+    </div>,
+    document.body
   );
 }
