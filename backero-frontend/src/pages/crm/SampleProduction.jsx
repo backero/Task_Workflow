@@ -569,9 +569,9 @@ export default function SampleProduction() {
     queryFn: () => api.get('/users', { params: { limit: 200 } }).then((r) => r.data.data || []),
     staleTime: 5 * 60 * 1000,
   });
-  // A brand-new KYC lead can only be handed to the two intake reps who do first contact —
-  // In-charge (below) is the separate, wider field for who actually executes production.
-  const INTAKE_NAME_HINTS = ['naven', 'vignesh'];
+  // Fresh KYC leads are assigned only to the two intake reps responsible for
+  // first contact and client follow-up.
+  const INTAKE_NAME_HINTS = ['naven', 'sanjai'];
   const intakeAssignees = (orgUsers || []).filter((u) => INTAKE_NAME_HINTS.some((h) => (u.firstName || '').toLowerCase().startsWith(h)));
   const assignLeadMutation = useMutation({
     mutationFn: ({ leadId, assignedTo }) => api.post(`/crm/leads/${leadId}/assign`, { assignedTo }),
