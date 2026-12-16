@@ -73,6 +73,7 @@ const waChatsRoutes           = require('./src/routes/waChats.routes');
 const admsPushRoutes          = require('./src/routes/admsPush.routes');
 const jisecureRoutes          = require('./src/routes/jisecure.routes');
 const clientJourneyRoutes     = require('./src/routes/clientJourney.routes');
+const whatsappMessagesRoutes  = require('./src/routes/whatsappMessages.routes');
 
 const app = express();
 const server = http.createServer(app);
@@ -234,6 +235,7 @@ app.use('/api/production-schedule', productionScheduleRoutes);
 app.use('/api/finance', financeRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/client-journey', clientJourneyRoutes);
+app.use('/api/whatsapp/messages', whatsappMessagesRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/departments', departmentRoutes);
