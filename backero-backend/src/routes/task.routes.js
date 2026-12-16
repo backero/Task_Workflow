@@ -2,6 +2,7 @@ const router = require('express').Router();
 const ctrl       = require('../controllers/task.controller');
 const importCtrl = require('../controllers/taskImport.controller');
 const upload     = require('../middleware/upload.middleware');
+const multer = require('multer');
 const { authenticate } = require('../middleware/auth.middleware');
 const { orgIsolation } = require('../middleware/orgIsolation.middleware');
 const { authorizeAdminOrAbove, authorizeManagerOrAbove } = require('../middleware/role.middleware');
@@ -10,6 +11,7 @@ router.use(authenticate, orgIsolation);
 
 router.get('/', ctrl.getTasks);
 router.get('/analytics', ctrl.getAnalytics);
+router.get('/attention', authorizeManagerOrAbove, ctrl.getAttentionQueue);
 router.get('/extension-requests', ctrl.getExtensionRequests);
 router.get('/timer/active', ctrl.getActiveTimer);
 
@@ -30,10 +32,15 @@ router.delete('/:id', authorizeAdminOrAbove, ctrl.deleteTask);
 router.post('/:id/timer/start', ctrl.startTimer);
 router.post('/:id/timer/stop', ctrl.stopTimer);
 router.post('/:id/start', ctrl.startTask);
+router.post('/:id/acknowledge', ctrl.acknowledgeTask);
 router.post('/:id/request-completion', ctrl.requestCompletion);
-router.post('/:id/daily-update', ctrl.addDailyUpdate);
+const taskEvidenceUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 5 } });
+router.post('/:id/daily-update', taskEvidenceUpload.array('files', 5), ctrl.addDailyUpdate);
 router.post('/:id/comment', ctrl.addComment);
+router.post('/:id/blockers', ctrl.reportBlocker);
+router.patch('/:id/blockers/:blockerId/resolve', ctrl.resolveBlocker);
 router.post('/:id/extension-request', ctrl.requestExtension);
+router.post('/:id/overdue-recovery', authorizeManagerOrAbove, ctrl.respondOverdueRecovery);
 
 // Admin+ only — review/approval actions
 router.patch('/:id/extension-request/:reqId', authorizeManagerOrAbove, ctrl.reviewExtensionRequest);

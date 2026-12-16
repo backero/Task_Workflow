@@ -9,6 +9,7 @@ const { TASK_STATUS, SOCKET_EVENTS, ROLES, ROLE_HIERARCHY } = require('../utils/
 const { createNotification } = require('../services/notification.service');
 const { sendTaskAssigned } = require('../services/whatsappCloud.service');
 const { sendTaskNotificationEmail } = require('../services/email.service');
+const { uploadBuffer } = require('../utils/cloudinary');
 
 // GET /api/tasks
 exports.getTasks = asyncHandler(async (req, res) => {
@@ -373,6 +374,18 @@ exports.updateTask = asyncHandler(async (req, res) => {
   };
 
   Object.assign(task, safeUpdate);
+  // A manager can also move work to In Progress directly from the team board.
+  // Treat that transition exactly like the employee's Start action, otherwise
+  // a task can look active while never entering the two-hour update SLA.
+  if (task.status === TASK_STATUS.IN_PROGRESS && previousStatus !== TASK_STATUS.IN_PROGRESS && !task.startDate) {
+    task.startDate = new Date();
+    task.lastUpdateAt = task.lastUpdateAt || task.startDate;
+    if (!task.acknowledgedAt && task.assignedTo) {
+      task.acknowledgedAt = task.startDate;
+      task.acknowledgedBy = task.assignedTo;
+    }
+    activityEntry.details = { ...activityEntry.details, slaClockStarted: true };
+  }
   task.updatedBy = req.user._id;
   task.activity.push(activityEntry);
   // Auto-archive root tasks (no parent) the moment they land on Completed/Achieved here too —
@@ -548,16 +561,29 @@ exports.addDailyUpdate = asyncHandler(async (req, res) => {
   const userLevel = ROLE_HIERARCHY[req.user.role] || 1;
   if (!isAssignee && userLevel < 3) return sendError(res, 'You can only update tasks assigned to you.', 403);
 
+  const attachments = [];
+  for (const file of req.files || []) {
+    const mime = file.mimetype || 'application/octet-stream';
+    const resourceType = mime.startsWith('image/') ? 'image' : mime.startsWith('video/') || mime.startsWith('audio/') ? 'video' : 'raw';
+    const authenticated = ['application/pdf', 'application/zip', 'application/x-zip-compressed'].includes(mime);
+    const uploaded = await uploadBuffer(file.buffer, { folder: `backero/task-updates/${task._id}`, resourceType, filename: file.originalname, authenticated });
+    attachments.push({ url: uploaded.secure_url, name: file.originalname, type: mime, size: file.size });
+  }
+
   task.comments.push({
     author: req.user._id,
     content: content.trim(),
     type: 'daily_update',
     progress: progress ?? task.progress,
     hoursWorked: hoursWorked || 0,
+    attachments,
   });
 
   if (progress !== undefined) task.progress = Math.min(100, Math.max(0, Number(progress)));
   if (hoursWorked) task.actualHours = (task.actualHours || 0) + Number(hoursWorked);
+  task.lastUpdateAt = new Date();
+  task.lastUpdateReminderAt = undefined;
+  task.missedUpdateCheckpoints = 0;
   if (task.status === 'Assigned') task.status = 'In Progress';
 
   task.activity.push({ action: 'daily_update', performedBy: req.user._id, details: { progress: task.progress } });
@@ -584,6 +610,28 @@ exports.addDailyUpdate = asyncHandler(async (req, res) => {
   }
 
   sendSuccess(res, { update: newUpdate, task: { progress: task.progress, status: task.status } }, 'Update posted');
+});
+
+// When a deadline has passed, the responsible manager must record a concrete
+// recovery ETA and plan. This keeps an overdue task accountable instead of
+// merely showing a red badge.
+exports.respondOverdueRecovery = asyncHandler(async (req, res) => {
+  const { expectedCompletionAt, plan } = req.body || {};
+  if (!expectedCompletionAt || !String(plan || '').trim()) return sendError(res, 'Expected completion time and recovery plan are required.', 400);
+  const task = await Task.findOne({ _id: req.params.id, organizationId: req.user.organizationId });
+  if (!task) return sendError(res, 'Task not found.', 404);
+  const level = ROLE_HIERARCHY[req.user.role] || 1;
+  const ownsTask = String(task.assignedBy || '') === String(req.user._id) || String(task.reportingManager || '') === String(req.user._id);
+  if (!ownsTask && level < ROLE_HIERARCHY.manager) return sendError(res, 'Only the responsible manager or an admin can submit the recovery response.', 403);
+  task.overdueRecovery = {
+    requestedAt: task.overdueRecovery?.requestedAt || new Date(), respondedAt: new Date(), respondedBy: req.user._id,
+    expectedCompletionAt: new Date(expectedCompletionAt), plan: String(plan).trim().slice(0, 2000),
+  };
+  task.updatedBy = req.user._id;
+  task.activity.push({ action: 'Overdue recovery plan submitted', performedBy: req.user._id, details: { expectedCompletionAt, plan: String(plan).trim().slice(0, 300) } });
+  await task.save();
+  if (task.assignedTo) await createNotification({ organizationId: req.user.organizationId, recipient: task.assignedTo, title: 'Manager recovery plan set', message: `A recovery ETA was set for "${task.title}". Continue work and post an update.`, type: 'task', priority: 'high', actionUrl: '/tasks/my', reference: { model: 'Task', id: task._id }, channels: { inApp: true, whatsapp: true } }, req.app.get('io'));
+  sendSuccess(res, { overdueRecovery: task.overdueRecovery }, 'Recovery plan recorded');
 });
 
 // POST /api/tasks/:id/comment
@@ -719,6 +767,76 @@ exports.reviewExtensionRequest = asyncHandler(async (req, res) => {
 });
 
 // POST /api/tasks/:id/start — assignee marks task as In Progress
+exports.acknowledgeTask = asyncHandler(async (req, res) => {
+  const io = req.app.get('io');
+  const task = await Task.findOne({ _id: req.params.id, organizationId: req.user.organizationId });
+  if (!task) return sendError(res, 'Task not found.', 404);
+  if (task.assignedTo?.toString() !== req.user._id.toString()) return sendError(res, 'Only the assignee can acknowledge this task.', 403);
+  if (!['Assigned', 'In Progress', 'Changes Requested', 'Reopened'].includes(task.status)) return sendError(res, 'This task cannot be acknowledged in its current state.', 400);
+
+  if (!task.acknowledgedAt) {
+    task.acknowledgedAt = new Date();
+    task.acknowledgedBy = req.user._id;
+    task.updatedBy = req.user._id;
+    task.activity.push({ action: 'Task acknowledged', performedBy: req.user._id, details: {} });
+    await task.save();
+    if (task.assignedBy?.toString() !== req.user._id.toString()) {
+      await createNotification({
+        organizationId: req.user.organizationId, recipient: task.assignedBy,
+        title: 'Task Acknowledged', message: `${req.user.firstName} ${req.user.lastName} acknowledged "${task.title}".`,
+        type: 'task', priority: 'low', actionUrl: `/tasks/${task._id}`,
+        reference: { model: 'Task', id: task._id }, channels: { inApp: true },
+      }, io);
+    }
+  }
+  io?.to(`org:${req.user.organizationId}`).emit(SOCKET_EVENTS.TASK_UPDATED, { taskId: task._id, updates: { acknowledgedAt: task.acknowledgedAt } });
+  sendSuccess(res, { acknowledgedAt: task.acknowledgedAt }, 'Task acknowledged');
+});
+
+exports.reportBlocker = asyncHandler(async (req, res) => {
+  const io = req.app.get('io');
+  const description = String(req.body?.description || '').trim();
+  if (!description) return sendError(res, 'Describe what is blocking this task.', 400);
+  const task = await Task.findOne({ _id: req.params.id, organizationId: req.user.organizationId });
+  if (!task) return sendError(res, 'Task not found.', 404);
+  const level = ROLE_HIERARCHY[req.user.role] || 1;
+  if (task.assignedTo?.toString() !== req.user._id.toString() && level < ROLE_HIERARCHY.manager) return sendError(res, 'Only the assignee or a manager can report a blocker.', 403);
+  task.blockers.push({ description, reportedBy: req.user._id, reportedAt: new Date(), isResolved: false });
+  task.updatedBy = req.user._id;
+  task.activity.push({ action: 'Blocker reported', performedBy: req.user._id, details: { description } });
+  await task.save();
+  if (task.assignedBy?.toString() !== req.user._id.toString()) {
+    await createNotification({
+      organizationId: req.user.organizationId, recipient: task.assignedBy,
+      title: 'Task Blocked', message: `${req.user.firstName} reported a blocker on "${task.title}": ${description}`,
+      type: 'task', priority: 'high', actionUrl: `/tasks/${task._id}`,
+      reference: { model: 'Task', id: task._id }, channels: { inApp: true, whatsapp: true },
+    }, io);
+  }
+  io?.to(`org:${req.user.organizationId}`).emit(SOCKET_EVENTS.TASK_UPDATED, { taskId: task._id, updates: { blockers: task.blockers } });
+  sendSuccess(res, { blocker: task.blockers[task.blockers.length - 1] }, 'Blocker reported to the task owner');
+});
+
+exports.resolveBlocker = asyncHandler(async (req, res) => {
+  const io = req.app.get('io');
+  const task = await Task.findOne({ _id: req.params.id, organizationId: req.user.organizationId });
+  if (!task) return sendError(res, 'Task not found.', 404);
+  const level = ROLE_HIERARCHY[req.user.role] || 1;
+  const isAssignee = task.assignedTo?.toString() === req.user._id.toString();
+  if (!isAssignee && level < ROLE_HIERARCHY.manager) return sendError(res, 'Only the assignee or a manager can resolve a blocker.', 403);
+  const blocker = task.blockers.id(req.params.blockerId);
+  if (!blocker) return sendError(res, 'Blocker not found.', 404);
+  if (!blocker.isResolved) {
+    blocker.isResolved = true;
+    blocker.resolvedAt = new Date();
+    task.updatedBy = req.user._id;
+    task.activity.push({ action: 'Blocker resolved', performedBy: req.user._id, details: { description: blocker.description } });
+    await task.save();
+  }
+  io?.to(`org:${req.user.organizationId}`).emit(SOCKET_EVENTS.TASK_UPDATED, { taskId: task._id, updates: { blockers: task.blockers } });
+  sendSuccess(res, { blocker }, 'Blocker resolved');
+});
+
 exports.startTask = asyncHandler(async (req, res) => {
   const io = req.app.get('io');
   const task = await Task.findOne({ _id: req.params.id, organizationId: req.user.organizationId });
@@ -733,6 +851,11 @@ exports.startTask = asyncHandler(async (req, res) => {
 
   task.status = TASK_STATUS.IN_PROGRESS;
   task.startDate = new Date();
+  if (!task.acknowledgedAt) {
+    task.acknowledgedAt = new Date();
+    task.acknowledgedBy = req.user._id;
+    task.activity.push({ action: 'Task acknowledged', performedBy: req.user._id, details: { automatic: true } });
+  }
   task.activity.push({ action: 'Task started', performedBy: req.user._id, details: {} });
   task.updatedBy = req.user._id;
   await task.save();
@@ -758,6 +881,53 @@ exports.startTask = asyncHandler(async (req, res) => {
   }
 
   sendSuccess(res, { task: populatedTask }, 'Task started');
+});
+
+// GET /api/tasks/attention — manager command-center data.  Health is derived
+// server-side so every manager sees the same SLA logic: active work needs a
+// meaningful update at least every two hours.
+exports.getAttentionQueue = asyncHandler(async (req, res) => {
+  const now = new Date();
+  const staleBefore = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+  const terminal = [TASK_STATUS.COMPLETED, TASK_STATUS.ACHIEVED, TASK_STATUS.CANCELLED];
+  const tasks = await Task.find({
+    organizationId: req.user.organizationId,
+    isArchived: { $ne: true },
+    status: { $nin: terminal },
+    pendingHubApproval: { $ne: true },
+    'pendingManagerAssignment.status': { $ne: 'pending' },
+  })
+    .select('title department status priority dueDate progress assignedTo assignedBy reportingManager acknowledgedAt lastUpdateAt startDate createdAt blockers missedUpdateCheckpoints overdueRecovery')
+    .populate('assignedTo', 'firstName lastName avatar department')
+    .populate('assignedBy', 'firstName lastName')
+    .populate('reportingManager', 'firstName lastName')
+    .sort({ dueDate: 1, updatedAt: -1 })
+    .lean();
+
+  const counters = { active: tasks.length, blocked: 0, overdue: 0, dueToday: 0, unacknowledged: 0, stale: 0, awaitingReview: 0 };
+  const todayEnd = new Date(now); todayEnd.setHours(23, 59, 59, 999);
+  const items = tasks.map((task) => {
+    const openBlockers = (task.blockers || []).filter((b) => !b.isResolved).length;
+    const due = task.dueDate ? new Date(task.dueDate) : null;
+    const overdue = !!due && due < now;
+    const dueToday = !!due && due >= now && due <= todayEnd;
+    const unacknowledged = !!task.assignedTo && !task.acknowledgedAt && task.status === TASK_STATUS.ASSIGNED;
+    const freshnessBase = task.lastUpdateAt || task.startDate || task.createdAt;
+    const stale = task.status === TASK_STATUS.IN_PROGRESS && !!freshnessBase && new Date(freshnessBase) < staleBefore;
+    const awaitingReview = [TASK_STATUS.APPROVAL_PENDING, TASK_STATUS.UNDER_REVIEW].includes(task.status);
+    if (openBlockers) counters.blocked += 1;
+    if (overdue) counters.overdue += 1;
+    if (dueToday) counters.dueToday += 1;
+    if (unacknowledged) counters.unacknowledged += 1;
+    if (stale) counters.stale += 1;
+    if (awaitingReview) counters.awaitingReview += 1;
+    const health = openBlockers ? 'blocked' : overdue ? 'overdue' : awaitingReview ? 'awaiting_review' : unacknowledged ? 'unacknowledged' : stale ? 'stale' : dueToday ? 'due_today' : 'on_track';
+    const nextAction = openBlockers ? 'Remove blocker' : overdue ? 'Re-plan or approve extension' : awaitingReview ? 'Review submitted work' : unacknowledged ? 'Owner must acknowledge' : stale ? 'Request a work update' : dueToday ? 'Confirm today’s delivery' : 'No intervention needed';
+    return { ...task, openBlockers, overdue, dueToday, unacknowledged, stale, awaitingReview, health, nextAction };
+  });
+  const priority = { blocked: 0, overdue: 1, awaiting_review: 2, unacknowledged: 3, stale: 4, due_today: 5, on_track: 6 };
+  items.sort((a, b) => priority[a.health] - priority[b.health] || (a.dueDate ? new Date(a.dueDate) : Infinity) - (b.dueDate ? new Date(b.dueDate) : Infinity));
+  sendSuccess(res, { counters, items, generatedAt: now.toISOString(), staleAfterHours: 2 });
 });
 
 // GET /api/tasks/analytics

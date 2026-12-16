@@ -45,9 +45,14 @@ const startAutomationEngine = (socketIo) => {
   io = socketIo;
   logger.info('Starting Backero automation engine...');
 
-  // Every 30 minutes: check overdue tasks
-  cron.schedule('*/30 * * * *', () => {
+  // Every five minutes: catch an overdue task almost immediately.
+  cron.schedule('*/5 * * * *', () => {
     runOverdueTaskCheck().catch(logger.error);
+  });
+
+  // Every ten minutes, find work that has missed its two-hour update checkpoint.
+  cron.schedule('*/10 * * * *', () => {
+    runTaskUpdateSlaCheck().catch(logger.error);
   });
 
   // Every hour: check stale leads (no follow-up in 2 days)
@@ -146,7 +151,7 @@ const runOverdueTaskCheck = async () => {
     // instead of overwriting fresh data with this loop's stale in-memory snapshot.
     const guard = await Task.updateOne(
       { _id: task._id, status: { $nin: [TASK_STATUS.COMPLETED, TASK_STATUS.ACHIEVED, TASK_STATUS.CANCELLED] } },
-      { $set: { isOverdue: true, overdueNotificationsSent: 1, lastReminderSent: new Date() } },
+      { $set: { isOverdue: true, overdueNotificationsSent: 1, lastReminderSent: new Date(), 'overdueRecovery.requestedAt': new Date() } },
     );
     if (guard.matchedCount === 0) continue;
 
@@ -220,6 +225,33 @@ const runOverdueTaskCheck = async () => {
   // that later passes again.
 
   logger.info(`Overdue check: ${overdueTasks.length} new`);
+};
+
+// A short task cannot wait for an end-of-day reminder. This job sends an
+// auditable checkpoint alert only once per two-hour interval, and informs the
+// responsible manager at the same time so they can intervene early.
+const runTaskUpdateSlaCheck = async () => {
+  const now = new Date();
+  const checkpoint = new Date(now.getTime() - 2 * 60 * 60 * 1000);
+  const tasks = await Task.find({ status: TASK_STATUS.IN_PROGRESS, isArchived: { $ne: true }, startDate: { $exists: true } })
+    .populate('assignedTo', 'firstName lastName phone whatsapp')
+    .populate('assignedBy', 'firstName lastName phone whatsapp');
+  let escalated = 0;
+  for (const task of tasks) {
+    const lastWork = task.lastUpdateAt || task.startDate;
+    if (!lastWork || new Date(lastWork) > checkpoint) continue;
+    if (task.lastUpdateReminderAt && new Date(task.lastUpdateReminderAt) > checkpoint) continue;
+    task.lastUpdateReminderAt = now;
+    task.missedUpdateCheckpoints = (task.missedUpdateCheckpoints || 0) + 1;
+    task.activity.push({ action: 'Two-hour update checkpoint missed', details: { lastWork } });
+    await task.save();
+    const owner = task.assignedTo;
+    const manager = task.assignedBy;
+    if (owner) await createNotification({ organizationId: task.organizationId, recipient: owner._id, title: 'Work update required now', message: `Two hours passed without an update on "${task.title}". Post progress, evidence, or a blocker now.`, type: 'task', priority: 'high', actionUrl: '/tasks/my', reference: { model: 'Task', id: task._id }, channels: { inApp: true, whatsapp: true } }, io);
+    if (manager && String(manager._id) !== String(owner?._id)) await createNotification({ organizationId: task.organizationId, recipient: manager._id, title: 'Team task has no two-hour update', message: `${owner ? `${owner.firstName} ${owner.lastName}` : 'Assignee'} has not updated "${task.title}" for two hours. Follow up now.`, type: 'escalation', priority: 'high', actionUrl: `/workflow/${task._id}`, reference: { model: 'Task', id: task._id }, channels: { inApp: true, whatsapp: true } }, io);
+    escalated += 1;
+  }
+  if (escalated) logger.info(`[Task SLA] Escalated ${escalated} missed two-hour update checkpoint(s)`);
 };
 
 const escalateToFounders = async (task, employeeName = 'Team member', excludeId = null) => {
@@ -1218,4 +1250,4 @@ const runAdminRemindersCheck = async () => {
   }
 };
 
-module.exports = { startAutomationEngine, runOverdueTaskCheck, runWeeklyStockDigest, runMonthlyStockDigest, runOverdueInvoiceCheck, runDailyReport, runOverdueFollowUpCheck, runStaleLedCheck, runWeeklyTeamRewardCheck, runAdminRemindersCheck, runReorderReminderCheck, runRemainderCheck };
+module.exports = { startAutomationEngine, runOverdueTaskCheck, runTaskUpdateSlaCheck, runWeeklyStockDigest, runMonthlyStockDigest, runOverdueInvoiceCheck, runDailyReport, runOverdueFollowUpCheck, runStaleLedCheck, runWeeklyTeamRewardCheck, runAdminRemindersCheck, runReorderReminderCheck, runRemainderCheck };

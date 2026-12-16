@@ -5,9 +5,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   ClockCircleOutlined, CheckCircleFilled, SendOutlined, PlayCircleFilled,
   RedoOutlined, MessageOutlined, ThunderboltOutlined, CalendarOutlined,
-  ExclamationCircleFilled, FilterOutlined,
+  ExclamationCircleFilled, FilterOutlined, PaperClipOutlined, FileImageOutlined,
 } from '@ant-design/icons';
-import { Button, DatePicker, Drawer, Empty, Input, Progress, Segmented, Slider, Spin, Tabs, Tag, Typography } from 'antd';
+import { Button, DatePicker, Drawer, Empty, Input, Progress, Segmented, Slider, Spin, Tabs, Tag, Typography, Upload } from 'antd';
 import dayjs from 'dayjs';
 import api from '../../api/axios';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -81,6 +81,9 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
   const [commentText, setCommentText] = useState('');
   const [extDate, setExtDate] = useState(null);
   const [extReason, setExtReason] = useState('');
+  const [blockerText, setBlockerText] = useState('');
+  const [updateFiles, setUpdateFiles] = useState([]);
+  const [evidenceError, setEvidenceError] = useState('');
 
   const { data: taskData } = useQuery({
     queryKey: ['task-detail', initialTask._id],
@@ -121,15 +124,29 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
   });
 
   const dailyMutation = useMutation({
-    mutationFn: (payload) => api.post(`/tasks/${task._id}/daily-update`, payload),
+    mutationFn: (payload) => {
+      if (!updateFiles.length) return api.post(`/tasks/${task._id}/daily-update`, payload);
+      const form = new FormData();
+      form.append('content', payload.content);
+      if (payload.progress !== undefined) form.append('progress', String(payload.progress));
+      if (payload.hoursWorked !== undefined) form.append('hoursWorked', String(payload.hoursWorked));
+      updateFiles.forEach((file) => form.append('files', file.originFileObj || file));
+      return api.post(`/tasks/${task._id}/daily-update`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    },
     onSuccess: (res) => {
       setProgress(res.data.task?.progress ?? progress);
       setUpdateText('');
       setHours('');
+      setUpdateFiles([]);
+      setEvidenceError('');
       toast.success('Update posted!');
       invalidateAll();
     },
-    onError: (err) => toast.error(err.response?.data?.message || 'Failed'),
+    onError: (err) => {
+      const message = err.response?.data?.message || 'Could not upload the update. Check your connection and try again.';
+      setEvidenceError(message);
+      toast.error(message);
+    },
   });
 
   const completionMutation = useMutation({
@@ -164,6 +181,24 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
     onError: (err) => toast.error(err.response?.data?.message || 'Failed'),
   });
 
+  const acknowledgeMutation = useMutation({
+    mutationFn: () => api.post(`/tasks/${task._id}/acknowledge`),
+    onSuccess: () => { toast.success('Task acknowledged — your manager can see you own it'); invalidateAll(); },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed'),
+  });
+
+  const blockerMutation = useMutation({
+    mutationFn: (description) => api.post(`/tasks/${task._id}/blockers`, { description }),
+    onSuccess: () => { setBlockerText(''); toast.success('Blocker sent to the task owner'); invalidateAll(); },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed'),
+  });
+
+  const resolveBlockerMutation = useMutation({
+    mutationFn: (blockerId) => api.patch(`/tasks/${task._id}/blockers/${blockerId}/resolve`),
+    onSuccess: () => { toast.success('Blocker marked resolved'); invalidateAll(); },
+    onError: (err) => toast.error(err.response?.data?.message || 'Failed'),
+  });
+
   const handlePostUpdate = () => {
     if (!updateText.trim()) return toast.error('Please write what you did today');
     dailyMutation.mutate({ content: updateText, progress, hoursWorked: hours ? Number(hours) : undefined });
@@ -172,6 +207,7 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
   const dueDate = task.dueDate ? new Date(task.dueDate) : null;
   const isOverdue = dueDate && isPast(dueDate) && task.status !== 'Completed';
   const minExtDate = dueDate ? dayjs(Math.max(Date.now(), dueDate.getTime()) + 86400000) : dayjs().add(1, 'day');
+  const activeBlockers = (task.blockers || []).filter((b) => !b.isResolved);
 
   const tabItems = [
     {
@@ -196,6 +232,7 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
                   </div>
                 </div>
                 <Text style={{ fontSize: 13 }}>{upd.content}</Text>
+                {upd.attachments?.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{upd.attachments.map((file, index) => <a key={file.url || index} href={file.url} target="_blank" rel="noreferrer" style={{ fontSize: 12 }}><Tag icon={<PaperClipOutlined />} color="blue">{file.name || 'Evidence'}</Tag></a>)}</div>}
               </div>
             </div>
           ))}
@@ -320,12 +357,31 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
           <div>
             {task.status === 'Assigned' && (
               <div style={{ marginBottom: 12, padding: 12, borderRadius: 10, background: 'rgba(59,130,246,0.08)' }}>
-                <Text style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>Ready to start? Click below to begin working.</Text>
-                <Button type="primary" icon={<PlayCircleFilled />} loading={startMutation.isPending} onClick={() => startMutation.mutate()}>Start Working</Button>
+                <Text style={{ display: 'block', marginBottom: 8, fontSize: 13 }}>{task.acknowledgedAt ? 'Ready to start? Click below to begin working.' : 'Accept ownership, then begin work. Your manager will see the acknowledgement.'}</Text>
+                <Button type="primary" icon={<PlayCircleFilled />} loading={startMutation.isPending} onClick={() => startMutation.mutate()}>{task.acknowledgedAt ? 'Start Working' : 'Acknowledge & Start'}</Button>
               </div>
             )}
             <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: 0.5 }}>Post Today's Update</Text>
             <Input.TextArea value={updateText} onChange={(e) => setUpdateText(e.target.value)} rows={2} placeholder="What did you work on today? Any blockers?" style={{ marginTop: 6, marginBottom: 8 }} />
+            <Upload
+              beforeUpload={(file) => {
+                const allowed = file.type.startsWith('image/') || ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv'].includes(file.type);
+                if (!allowed) { setEvidenceError('Use a photo, PDF, Word, Excel or CSV file.'); return Upload.LIST_IGNORE; }
+                if (file.size > 25 * 1024 * 1024) { setEvidenceError('Each proof file must be 25 MB or smaller.'); return Upload.LIST_IGNORE; }
+                setEvidenceError('');
+                return false;
+              }}
+              fileList={updateFiles}
+              onChange={({ fileList }) => setUpdateFiles(fileList.slice(-5))}
+              accept="image/*,.pdf,.doc,.docx,.xlsx,.csv"
+              maxCount={5}
+              multiple
+              style={{ marginBottom: 8 }}
+            >
+              <Button size="small" icon={<FileImageOutlined />}>Add photo / file proof</Button>
+            </Upload>
+            <Text type="secondary" style={{ display: 'block', fontSize: 11, marginBottom: 8 }}>Up to 5 files, 25 MB each. Photos, PDFs and work files are attached to this update.</Text>
+            {evidenceError && <Text type="danger" style={{ display: 'block', fontSize: 12, marginBottom: 8 }}>{evidenceError} You can remove the file and try again.</Text>}
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 10 }}>
               <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11 }}>
@@ -357,6 +413,37 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
         <Progress percent={task.progress || 0} style={{ flex: 1 }} />
         {task.actualHours > 0 && <Text type="secondary" style={{ fontSize: 12 }}><ClockCircleOutlined /> {task.actualHours}h</Text>}
       </div>
+
+      <section aria-label="Task operating status" style={{ marginBottom: 16, padding: 12, border: '1px solid rgba(15,23,42,0.09)', borderRadius: 10, background: '#fff' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 10 }}>
+          <Text strong style={{ fontSize: 12, letterSpacing: .2 }}>OPERATING STATUS</Text>
+          {activeBlockers.length > 0 ? <Tag color="red">{activeBlockers.length} blocker{activeBlockers.length > 1 ? 's' : ''}</Tag> : <Tag color="green">Clear to proceed</Tag>}
+        </div>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+          <Tag color="blue">Assigned</Tag>
+          <Tag color={task.acknowledgedAt ? 'green' : 'gold'}>{task.acknowledgedAt ? 'Acknowledged' : 'Needs acknowledgement'}</Tag>
+          <Tag color={task.status === 'In Progress' ? 'gold' : task.status === 'Approval Pending' ? 'purple' : task.status === 'Completed' ? 'green' : 'default'}>{task.status === 'Approval Pending' ? 'In review' : task.status}</Tag>
+        </div>
+        {!task.acknowledgedAt && isAssignee && task.status === 'Assigned' && (
+          <Button size="small" type="primary" loading={acknowledgeMutation.isPending} onClick={() => acknowledgeMutation.mutate()}>Acknowledge ownership</Button>
+        )}
+        <div style={{ fontSize: 12, color: '#52606d', paddingTop: task.acknowledgedAt || !isAssignee ? 0 : 8 }}>
+          <Text strong style={{ fontSize: 12 }}>Next action: </Text>
+          {activeBlockers.length > 0 ? 'Task owner needs to remove the blocker.' : task.status === 'Assigned' ? (task.acknowledgedAt ? 'Start work and post the first update.' : 'Assignee needs to acknowledge responsibility.') : task.status === 'In Progress' ? 'Post progress, raise blockers, or submit for review.' : task.status === 'Approval Pending' ? 'Reviewer needs to approve or return the work.' : task.status === 'Changes Requested' ? 'Address review feedback and resubmit.' : task.status === 'Completed' ? 'No action required.' : 'Review task ownership and status.'}
+        </div>
+      </section>
+
+      {activeBlockers.length > 0 && (
+        <section style={{ marginBottom: 16, padding: 12, background: 'rgba(220,38,38,.05)', border: '1px solid rgba(220,38,38,.18)', borderRadius: 10 }}>
+          <Text strong style={{ color: '#b91c1c', fontSize: 12, display: 'block', marginBottom: 8 }}>ACTIVE BLOCKERS</Text>
+          {activeBlockers.map((blocker) => (
+            <div key={blocker._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid rgba(220,38,38,.1)' }}>
+              <Text style={{ fontSize: 13 }}>{blocker.description}</Text>
+              {(isAssignee || user?.role === 'manager' || user?.role === 'admin' || user?.role === 'founder' || user?.role === 'super_admin') && <Button size="small" loading={resolveBlockerMutation.isPending} onClick={() => resolveBlockerMutation.mutate(blocker._id)}>Resolve</Button>}
+            </div>
+          ))}
+        </section>
+      )}
       {(task.status === 'In Progress' || (task.status === 'Completed' && task.startDate)) && elapsedMs > 0 && (
         <Tag color={task.status === 'In Progress' ? 'gold' : 'green'} style={{ marginBottom: 16, fontFamily: 'monospace' }} icon={<ClockCircleOutlined />}>
           {task.status === 'In Progress' ? `${formatDuration(elapsedMs, 'clock')} elapsed` : `Completed in ${formatDuration(elapsedMs, 'compact')}`}
@@ -368,6 +455,16 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
 
       {task.description && (
         <Paragraph type="secondary" style={{ marginTop: 16 }}>{task.description}</Paragraph>
+      )}
+
+      {isAssignee && canAct && (
+        <section style={{ marginTop: 16, marginBottom: 4, padding: 12, borderRadius: 10, background: 'rgba(249,115,22,.05)', border: '1px solid rgba(249,115,22,.16)' }}>
+          <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>Blocked? Escalate it now</Text>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Input value={blockerText} onChange={(e) => setBlockerText(e.target.value)} onPressEnter={() => blockerText.trim() && blockerMutation.mutate(blockerText.trim())} placeholder="What do you need, and from whom?" />
+            <Button danger loading={blockerMutation.isPending} disabled={!blockerText.trim()} onClick={() => blockerMutation.mutate(blockerText.trim())}>Report</Button>
+          </div>
+        </section>
       )}
 
       {task.status === 'Changes Requested' && lastRejection?.reviewNotes && (

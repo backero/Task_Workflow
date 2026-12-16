@@ -50,6 +50,10 @@ const taskSchema = new mongoose.Schema({
   assignedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   reportingManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   watchers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  // Explicitly records that the owner has seen and accepted responsibility.
+  // Starting work also writes these fields so legacy tasks stay compatible.
+  acknowledgedAt: { type: Date },
+  acknowledgedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 
   // Status & Priority
   status: { type: String, enum: Object.values(TASK_STATUS), default: TASK_STATUS.PENDING, index: true },
@@ -62,6 +66,18 @@ const taskSchema = new mongoose.Schema({
   completedAt: { type: Date },
   estimatedHours: { type: Number },
   actualHours: { type: Number },
+  // Updated only when meaningful work is reported. Managers use it for
+  // freshness/SLA signals rather than treating a status change as progress.
+  lastUpdateAt: { type: Date, index: true },
+  lastUpdateReminderAt: { type: Date },
+  missedUpdateCheckpoints: { type: Number, default: 0 },
+  overdueRecovery: {
+    requestedAt: Date,
+    respondedAt: Date,
+    respondedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    expectedCompletionAt: Date,
+    plan: String,
+  },
 
   // Tags & References
   tags: [{ type: String }],

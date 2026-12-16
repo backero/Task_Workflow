@@ -139,7 +139,16 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
   const onPhotoSelected = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file) photoMutation.mutate(file);
+    if (!file) return;
+    if (!file.type?.startsWith('image/')) {
+      toast.error('Choose an image file (JPG, PNG, or WebP).');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast.error('Photo must be 10 MB or smaller.');
+      return;
+    }
+    photoMutation.mutate(file);
   };
 
   useEffect(() => {
