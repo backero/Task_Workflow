@@ -10,7 +10,7 @@ import {
   Box, Zap, BarChart3, Settings, Megaphone,
   Store, Banknote, UsersRound,
   Wrench, Trophy, Sparkles, X, Pin,
-  Fingerprint, ClipboardCheck, Receipt, CalendarOff, Clock, ListTodo, MessageCircle, IdCard, HandCoins,
+  Fingerprint, ClipboardCheck, Receipt, CalendarOff, Clock, ListTodo, MessageCircle, IdCard, HandCoins, PhoneCall,
 } from 'lucide-react';
 import { canSeeWhatsAppChats } from '../../pages/crm/WhatsAppChats';
 
@@ -91,6 +91,7 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onEx
   }
   if (canApprovals) workItems.push({ label: 'Approval Queue', to: '/tasks/approvals', icon: ClipboardList });
   if (canSeeWhatsAppChats(permissions)) workItems.push({ label: 'WhatsApp Chats', to: '/crm/whatsapp-chats', icon: MessageCircle });
+  if (permissions.isManager || permissions.isAdmin) workItems.push({ label: 'Call Intelligence', to: '/crm/call-intelligence', icon: PhoneCall });
   groups.push({ label: 'Work', items: workItems });
 
   const opsItems = [];

@@ -52,6 +52,7 @@ import CalendarView from './pages/tasks/CalendarView';
 import LeadDetails from './pages/crm/LeadDetails';
 import TechnicalQueries from './pages/crm/TechnicalQueries';
 import WhatsAppChats from './pages/crm/WhatsAppChats';
+import CallIntelligence from './pages/crm/CallIntelligence';
 import SampleProduction from './pages/crm/SampleProduction';
 
 // Inventory pages
@@ -205,6 +206,7 @@ export default function App() {
           <Route path="/crm/leads/:id" element={<PermissionRoute module="crm"><LeadDetails /></PermissionRoute>} />
           <Route path="/crm/queries" element={<TechnicalQueries />} />
           <Route path="/crm/whatsapp-chats" element={<WhatsAppChats />} />
+          <Route path="/crm/call-intelligence" element={<CallIntelligence />} />
           <Route path="/samples" element={<PermissionRoute module={['crm', 'inventory']}><SampleProduction /></PermissionRoute>} />
 
           {/* Inventory */}
