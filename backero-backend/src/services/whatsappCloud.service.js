@@ -460,12 +460,19 @@ async function sendDailyReportSummary(phone, {
 
 // UTILITY template "daily_report_marketplace": {{1}} date, {{2}} totalSales, {{3}} adSpend,
 // {{4}} adRevenue, {{5}} ctr, {{6}} cvr, {{7}} returns, {{8}} per-platform plan progress.
-// {{8}} is one pre-formatted line (platforms joined by " · ") — Meta template parameters
-// can't contain newlines, so the per-platform breakdown must stay single-line, unlike the PDF.
+// The approved Meta template only has 8 body placeholders — confirmed sending a 9th
+// parameter here made every single send fail with (#132000) "number of localizable_params
+// does not match the expected number of params" (100% failure, every day, since this was
+// added). platformRevenueBreakdown carries real data too, so instead of dropping it, it's
+// folded into the same {{8}} slot as platformSummaryLine rather than cut.
+// {{8}} stays single-line — Meta template parameters can't contain newlines, unlike the PDF —
+// and capped well under Meta's ~1024-char parameter limit.
 async function sendDailyReportMarketplace(phone, {
   date, totalSales, adSpend, adRevenue, ctr, cvr, returns, platformSummaryLine, platformRevenueBreakdown,
 }) {
   const fmt = (n) => (n || 0).toLocaleString('en-IN');
+  let combinedPlatformLine = [platformSummaryLine, platformRevenueBreakdown].filter(Boolean).join(' || ') || 'No active marketplace plans.';
+  if (combinedPlatformLine.length > 600) combinedPlatformLine = `${combinedPlatformLine.slice(0, 597)}...`;
   return sendTemplate(phone, 'daily_report_marketplace', [
     {
       type: 'body',
@@ -477,8 +484,7 @@ async function sendDailyReportMarketplace(phone, {
         { type: 'text', text: (ctr || 0).toFixed(1) },
         { type: 'text', text: (cvr || 0).toFixed(1) },
         { type: 'text', text: fmt(returns) },
-        { type: 'text', text: platformSummaryLine || 'No active marketplace plans.' },
-        { type: 'text', text: platformRevenueBreakdown || 'No live platform data.' },
+        { type: 'text', text: combinedPlatformLine },
       ],
     },
   ]);
