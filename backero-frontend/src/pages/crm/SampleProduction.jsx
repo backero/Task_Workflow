@@ -569,10 +569,11 @@ export default function SampleProduction() {
     queryFn: () => api.get('/users', { params: { limit: 200 } }).then((r) => r.data.data || []),
     staleTime: 5 * 60 * 1000,
   });
-  // Fresh KYC leads are assigned only to the two intake reps responsible for
-  // first contact and client follow-up.
-  const INTAKE_NAME_HINTS = ['naven', 'sanjai'];
-  const intakeAssignees = (orgUsers || []).filter((u) => INTAKE_NAME_HINTS.some((h) => (u.firstName || '').toLowerCase().startsWith(h)));
+  // This is the production hand-off table, so assignment must show every active
+  // Production account in the organisation — never a hard-coded subset of people.
+  const productionAssignees = (orgUsers || []).filter((u) => (
+    u.isActive !== false && String(u.department || '').trim().toLowerCase() === 'production'
+  ));
   const assignLeadMutation = useMutation({
     mutationFn: ({ leadId, assignedTo }) => api.post(`/crm/leads/${leadId}/assign`, { assignedTo }),
     onSuccess: () => {
@@ -866,11 +867,11 @@ export default function SampleProduction() {
                             assignLeadMutation.mutate({ leadId: l._id, assignedTo: e.target.value });
                           }}
                           disabled={assignLeadMutation.isPending || unassignLeadMutation.isPending}
-                          title="Assign this client to an intake rep"
+                          title="Assign this client to a Production team member"
                           className="text-[11px] text-[#6b6155] border border-[#ddd6c4] rounded-lg px-1.5 py-1 bg-white disabled:opacity-50 max-w-[140px]"
                         >
                           <option value="">Unassigned</option>
-                          {intakeAssignees.map((u) => (
+                          {productionAssignees.map((u) => (
                             <option key={u._id} value={u._id}>{`${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email}</option>
                           ))}
                         </select>
