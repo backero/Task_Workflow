@@ -204,7 +204,10 @@ async function persistMessage(msg, source = 'live') {
         // History sync can deliver the message before its media stream is
         // readable. Re-seeing that same wamid later must fill the URL instead
         // of leaving the first metadata-only version permanently unusable.
-        ...(media ? { $set: { media, ...(isMedia ? { type: foundMedia.type } : {}) } } : {}),
+        // `type` is immutable for an existing chat entry; attempting to set
+        // it alongside $setOnInsert makes Mongo reject new media inserts.
+        // Only enrich the attachment object on a later history/live retry.
+        ...(media ? { $set: { media } } : {}),
       },
       { upsert: true }
     );
