@@ -12,6 +12,21 @@ import api from '../../api/axios';
 const outlineBtn = 'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border-[1.5px] border-[#ddd6c4] text-[#6b6155] text-xs font-semibold hover:bg-[#f1ede4] hover:border-[#8a8171] hover:text-[#1c1917] transition disabled:opacity-50 disabled:cursor-not-allowed';
 const TICKS = { sent: '✓', delivered: '✓✓', read: '✓✓ read', failed: 'failed', edited: 'edited' };
 
+function ChatMedia({ message }) {
+  const media = message.media || {};
+  const url = media.url;
+  const mime = String(media.mimeType || '');
+  const isImage = mime.startsWith('image/') || message.type === 'image' || message.type === 'sticker';
+  const isDocument = message.type === 'document' || mime === 'application/pdf';
+  const name = media.fileName || (isImage ? 'Image' : isDocument ? 'Document' : 'Attachment');
+  const described = Boolean(url || media.mimeType || media.fileName || message.mediaId || isImage || isDocument);
+
+  if (!described) return null;
+  if (!url) return <p className="text-[11px] text-[#8a8171] mb-1">{name} received; file is waiting for WhatsApp sync.</p>;
+  if (isImage) return <a href={url} target="_blank" rel="noreferrer"><img src={media.thumbnailUrl || url} alt={media.caption || name} className="block max-w-full max-h-64 object-cover rounded-[7px] mb-1" /></a>;
+  return <a href={url} target="_blank" rel="noreferrer" className="block mb-1 px-2 py-1.5 rounded bg-white/70 border border-[#ddd6c4] text-xs text-[#5f7d2c] hover:underline">📄 Open {name}</a>;
+}
+
 export default function LeadWhatsAppChat({ leadId }) {
   const qc = useQueryClient();
   const [showChat, setShowChat] = useState(false);
@@ -106,6 +121,7 @@ export default function LeadWhatsAppChat({ leadId }) {
                           m.status === 'deleted' && 'italic opacity-70',
                         )}
                       >
+                        <ChatMedia message={m} />
                         {m.body}
                         <div className="text-[10px] text-[#8a8171] text-right mt-0.5">{meta}</div>
                       </div>

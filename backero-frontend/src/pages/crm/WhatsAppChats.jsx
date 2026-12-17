@@ -17,8 +17,9 @@ function Attachment({ message }) {
   const audio = mime.startsWith('audio/') || message.type === 'audio';
   const name = media.fileName || (image ? 'Image' : message.type === 'document' ? 'Document' : 'Attachment');
 
-  if (!message.mediaId && !url) return null;
-  if (!url) return <div style={{ display: 'flex', gap: 7, alignItems: 'center', marginBottom: 5, color: '#6b7280', fontSize: 12 }}><ImageIcon size={15} /> Attachment captured, but its file is not available from the sync yet.</div>;
+  const hasMediaDescriptor = Boolean(media.mimeType || media.fileName || message.mediaId || image || video || audio || message.type === 'document');
+  if (!hasMediaDescriptor && !url) return null;
+  if (!url) return <div style={{ display: 'flex', gap: 7, alignItems: 'center', marginBottom: 5, color: '#6b7280', fontSize: 12 }}><ImageIcon size={15} /> {name} received, but WhatsApp has not made its file available for download yet.</div>;
   if (image) return <a href={url} target="_blank" rel="noopener noreferrer" title="Open image"><img src={media.thumbnailUrl || url} alt={media.caption || name} style={{ display: 'block', width: '100%', maxWidth: 330, maxHeight: 320, objectFit: 'cover', borderRadius: 7, marginBottom: 6 }} /></a>;
   if (video) return <video controls preload="metadata" src={url} style={{ display: 'block', width: '100%', maxWidth: 360, borderRadius: 7, marginBottom: 6 }}><track kind="captions" /></video>;
   if (audio) return <div style={{ marginBottom: 6 }}><Volume2 size={15} style={{ verticalAlign: -3, marginRight: 6 }} /><audio controls preload="metadata" src={url}><track kind="captions" /></audio></div>;

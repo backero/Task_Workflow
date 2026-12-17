@@ -120,6 +120,14 @@ async function mirrorMedia(msg) {
   const { type, part } = found;
   const mimeType = String(part.mimetype || (type === 'sticker' ? 'image/webp' : 'application/octet-stream')).split(';')[0];
   const fileName = safeFileName(part.fileName, type, mimeType);
+  // Persist this descriptor even when WhatsApp cannot give us the encrypted
+  // payload immediately. It lets the UI accurately say what arrived and a
+  // later history/live retry can enrich the exact same message with its URL.
+  const descriptor = {
+    mimeType,
+    fileName,
+    caption: String(part.caption || '').slice(0, 4000) || undefined,
+  };
   try {
     const buffer = await downloadCroMedia(msg, 'buffer', {}, { reuploadRequest: sock?.updateMediaMessage });
     if (!buffer?.length) throw new Error('empty attachment');
@@ -131,15 +139,13 @@ async function mirrorMedia(msg) {
       authenticated: type === 'document',
     });
     return {
+      ...descriptor,
       url: uploaded.secure_url,
-      mimeType,
-      fileName,
-      caption: String(part.caption || '').slice(0, 4000) || undefined,
       size: buffer.length,
     };
   } catch (err) {
     logger.warn(`[WA CRO Sync] Media mirror failed for ${msg.key?.id}: ${err.message}`);
-    return undefined;
+    return descriptor;
   }
 }
 
@@ -190,12 +196,15 @@ async function persistMessage(msg, source = 'live') {
           business: CRO_BUSINESS_NUMBER,
           contact,
           direction,
-          type: isMedia ? 'media' : 'text',
+          type: foundMedia?.type || 'text',
           body,
-          ...(media ? { media } : {}),
           sentAt,
           source,
         },
+        // History sync can deliver the message before its media stream is
+        // readable. Re-seeing that same wamid later must fill the URL instead
+        // of leaving the first metadata-only version permanently unusable.
+        ...(media ? { $set: { media, ...(isMedia ? { type: foundMedia.type } : {}) } } : {}),
       },
       { upsert: true }
     );
