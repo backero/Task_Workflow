@@ -20,6 +20,7 @@ let qrCode = null;
 let qrVersion = 0;
 let connectionStatus = 'disconnected';
 let io_ref = null;
+let linkedAccount = null;
 let isInitializing = false;
 let lastError = null;
 let _consecutive440s = 0;
@@ -430,10 +431,15 @@ const initWhatsAppCroSync = async (io) => {
         clearTimeout(watchdog);
         qrCode = null;
         connectionStatus = 'connected';
+        // Persist explicitly on open. Some Baileys versions do not emit a
+        // credentials-update event until a later traffic event, which would
+        // otherwise make a successfully paired CRO session disappear on restart.
+        await saveCreds().catch((error) => logger.warn(`[WA CRO Sync] Could not persist linked credentials: ${error.message}`));
+        linkedAccount = jidToDigits(state.creds?.me?.id || activeSock.user?.id);
         _consecutiveGenericFails = 0;
         _lastConnectedAt = Date.now();
         _postConnectRetries = 0;
-        logger.info('[WA CRO Sync] ✅ Connected and ready');
+        logger.info(`[WA CRO Sync] ✅ Connected and ready${linkedAccount ? ` as ${linkedAccount}` : ''}`);
         io_ref?.emit('wa_cro_connected', {});
         // Delayed so it runs after history-sync batches (which can keep arriving for a bit
         // after "open") have landed, rather than racing them.
@@ -446,6 +452,7 @@ const initWhatsAppCroSync = async (io) => {
         try { activeSock.ev.removeAllListeners(); } catch {}
         sock = null;
         connectionStatus = 'disconnected';
+        linkedAccount = null;
 
         const code = lastDisconnect?.error?.output?.statusCode;
         const errMsg = lastDisconnect?.error?.message || '';
@@ -504,7 +511,7 @@ const initWhatsAppCroSync = async (io) => {
 const getStatus = () => connectionStatus;
 const getQRCode = () => qrCode;
 const isConnected = () => connectionStatus === 'connected';
-const getDebugInfo = () => ({ status: connectionStatus, hasSocket: !!sock, lastError, businessNumber: CRO_BUSINESS_NUMBER, qrVersion });
+const getDebugInfo = () => ({ status: connectionStatus, hasSocket: !!sock, lastError, businessNumber: CRO_BUSINESS_NUMBER, linkedAccount: linkedAccount || null, qrVersion });
 
 const reinitCroSync = async () => {
   _closeSock();
