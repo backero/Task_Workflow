@@ -1,7 +1,7 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, Empty, Input, Select, Skeleton, Space, Statistic, Tag, Tooltip, Typography } from 'antd';
+import { Alert, Button, Card, Checkbox, DatePicker, Drawer, Empty, Form, Input, Select, Skeleton, Space, Statistic, Tag, Tooltip, Typography } from 'antd';
 import { AudioLines, Bot, Building2, CheckCircle2, Clock3, ExternalLink, FileAudio, LoaderCircle, PhoneCall, RefreshCw, Search, ShieldCheck, Sparkles, UserRound, XCircle } from 'lucide-react';
 import { format, formatDistanceToNow, isToday } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -49,6 +49,20 @@ export default function CallIntelligence() {
   const [provider, setProvider] = useState('');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [captureFile, setCaptureFile] = useState(null);
+  const [captureForm] = Form.useForm();
+  const captureFileRef = useRef(null);
+  const resetCapture = () => {
+    setCaptureOpen(false);
+    setCaptureFile(null);
+    if (captureFileRef.current) captureFileRef.current.value = '';
+    captureForm.resetFields();
+  };
+  const closeCapture = () => {
+    if (capture.isPending) return;
+    resetCapture();
+  };
   const allowed = permissions.isManager || permissions.isAdmin;
   const callsQuery = useQuery({ queryKey: ['call-intelligence', status, provider], queryFn: () => api.get('/call-intelligence/calls', { params: { limit: 100, status: status || undefined, provider: provider || undefined } }).then(dataOf), enabled: allowed, refetchInterval: 30000 });
   const calls = callsQuery.data?.data || callsQuery.data?.calls || [];
@@ -58,6 +72,25 @@ export default function CallIntelligence() {
   const detailQuery = useQuery({ queryKey: ['call-intelligence-detail', selectedId], queryFn: () => api.get(`/call-intelligence/calls/${selectedId}`).then(dataOf), enabled: allowed && Boolean(selectedId), staleTime: 15000 });
   const call = detailQuery.data?.call || selected;
   const retry = useMutation({ mutationFn: (id) => api.post(`/call-intelligence/calls/${id}/reprocess`), onSuccess: () => { toast.success('Recording reprocessing queued'); queryClient.invalidateQueries({ queryKey: ['call-intelligence'] }); }, onError: (error) => toast.error(error.response?.data?.message || 'Could not queue recording retry') });
+  const capture = useMutation({
+    mutationFn: (values) => {
+      if (!captureFile) return Promise.reject(new Error('Choose the native call recording audio file.'));
+      const payload = new FormData();
+      payload.append('recording', captureFile);
+      payload.append('customerPhone', values.customerPhone);
+      payload.append('direction', values.direction);
+      if (values.callerName) payload.append('callerName', values.callerName);
+      if (values.happenedAt) payload.append('happenedAt', values.happenedAt.toISOString());
+      payload.append('consentConfirmed', String(values.consentConfirmed));
+      return api.post('/call-intelligence/calls/upload', payload);
+    },
+    onSuccess: () => {
+      toast.success('Recording captured. Backero has updated the CRM lead.');
+      resetCapture();
+      queryClient.invalidateQueries({ queryKey: ['call-intelligence'] });
+    },
+    onError: (error) => toast.error(error.response?.data?.message || error.message || 'Could not capture the recording'),
+  });
   // The backend returns a paginated queue rather than global aggregates, so
   // these labels intentionally describe only the current filtered result.
   const totals = useMemo(() => ({ total: visible.filter((item) => isToday(new Date(item.startedAt || item.createdAt))).length, ready: visible.filter((item) => item.status === 'ready').length, processing: visible.filter((item) => ['processing', 'recording_pending'].includes(item.status)).length, attention: visible.filter((item) => item.status === 'failed').length }), [visible]);
@@ -69,7 +102,7 @@ export default function CallIntelligence() {
       .call-intelligence-page{padding:2px 4px 28px;max-width:1560px;margin:auto;color:#25384d}.call-ribbon{display:flex;align-items:center;gap:9px;color:#4c8459;font-size:12px;font-weight:700;letter-spacing:.055em;text-transform:uppercase;margin-bottom:8px}.call-ribbon i{height:8px;width:8px;border-radius:50%;background:#54a745;box-shadow:0 0 0 4px #eaf6e8}.call-header{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;margin-bottom:19px}.call-metric{box-shadow:0 3px 14px rgba(31,55,77,.06);border:1px solid #edf0f2}.call-grid{display:grid;grid-template-columns:minmax(0,1.36fr) minmax(340px,.94fr);gap:16px;margin-top:16px}.call-panel{border:1px solid #e8edef;box-shadow:0 4px 18px rgba(29,48,68,.055)}.call-queue{max-height:650px;overflow:auto}.call-row{display:grid;grid-template-columns:36px minmax(145px,1.1fr) minmax(120px,1fr) 110px 88px;gap:12px;align-items:center;padding:13px 15px;border-bottom:1px solid #eff2f3;cursor:pointer;transition:background .16s,border-color .16s}.call-row:hover{background:#f8fbf9}.call-row.selected{background:#f0f8f1;box-shadow:inset 3px 0 #5a9f45}.signal-step{position:relative;display:grid;grid-template-columns:31px 1fr;gap:9px;padding:0 0 16px}.signal-step:last-child{padding-bottom:0}.signal-line{position:absolute;left:15px;top:29px;width:1px;height:calc(100% - 14px);background:#dce4e6}.signal-step:last-child .signal-line{display:none}.signal-dot{position:relative;z-index:1;width:30px;height:30px;border-radius:50%;display:grid;place-items:center}.call-spin{animation:call-spin 1.25s linear infinite}@keyframes call-spin{to{transform:rotate(360deg)}}.call-inspector{min-height:520px}.inspector-scroll{max-height:590px;overflow:auto;padding-right:2px}.inspector-section{padding:16px 0;border-top:1px solid #edf0f2}.inspector-section:first-child{padding-top:0;border-top:0}@media(max-width:1100px){.call-grid{grid-template-columns:1fr}.call-inspector{min-height:auto}.inspector-scroll{max-height:none}}@media(max-width:700px){.call-intelligence-page{padding:0}.call-header{align-items:flex-start;flex-direction:column}.call-row{grid-template-columns:34px minmax(0,1fr) auto;gap:8px}.call-row .row-optional{display:block}.call-row .row-optional:nth-child(4){grid-column:2;grid-row:2;font-size:11px!important}.call-row>div:last-child{grid-column:3;grid-row:2}.call-metrics{grid-template-columns:repeat(2,1fr)!important}.call-queue{max-height:none}.call-header .ant-btn{width:100%}}
     `}</style>
     <div className="call-ribbon"><i /> Live call intelligence <span style={{ color: '#96a2ad', fontWeight: 500, textTransform: 'none', letterSpacing: 0 }}>Provider webhooks are securely processed into CRM</span></div>
-    <header className="call-header"><div><Title level={2} style={{ margin: 0, fontSize: 27, letterSpacing: '-.035em' }}>Call Intelligence</Title><Paragraph type="secondary" style={{ margin: '3px 0 0' }}>Every business call, from recording to CRM-ready next step.</Paragraph></div><Button icon={<RefreshCw size={15} />} onClick={() => callsQuery.refetch()} loading={callsQuery.isFetching}>Refresh queue</Button></header>
+    <header className="call-header"><div><Title level={2} style={{ margin: 0, fontSize: 27, letterSpacing: '-.035em' }}>Call Intelligence</Title><Paragraph type="secondary" style={{ margin: '3px 0 0' }}>Every business call, from recording to CRM-ready next step.</Paragraph></div><Space wrap><Button icon={<FileAudio size={15} />} onClick={() => setCaptureOpen(true)}>Upload recording</Button><Button icon={<RefreshCw size={15} />} onClick={() => callsQuery.refetch()} loading={callsQuery.isFetching}>Refresh queue</Button></Space></header>
     <section className="call-metrics" style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12 }}><Metric label="LOADED CALLS TODAY" value={totals.total} tone="#3d566e" icon={PhoneCall} /><Metric label="READY IN VIEW" value={totals.ready} tone="#178a46" icon={Sparkles} /><Metric label="PROCESSING IN VIEW" value={totals.processing} tone="#2669d9" icon={Bot} /><Metric label="ATTENTION IN VIEW" value={totals.attention} tone={totals.attention ? '#c0392b' : '#596b7d'} icon={ShieldCheck} /></section>
     <section className="call-grid">
       <Card className="call-panel" bodyStyle={{ padding: 0 }} title={<Space><AudioLines size={18} color="#4f9141" /><span>Call queue</span><Text type="secondary" style={{ fontWeight: 400, fontSize: 12 }}>{visible.length} records</Text></Space>} extra={<span style={{ fontSize: 12, color: '#788595' }}>Auto-refreshes every 30 sec</span>}>
@@ -86,5 +119,26 @@ export default function CallIntelligence() {
         </div>}
       </Card>
     </section>
+    <Drawer title="Capture native call recording" open={captureOpen} onClose={closeCapture} width={440} destroyOnClose>
+      <Alert type="info" showIcon style={{ marginBottom: 18 }} message="No subscription needed" description="Use this when the native phone recorder saved the call. Backero will match/update an existing lead or create a Phone Call lead." />
+      <Form form={captureForm} layout="vertical" initialValues={{ direction: 'outbound', consentConfirmed: false }} onFinish={(values) => capture.mutate(values)}>
+        <Form.Item label="Call recording" required>
+          <input ref={captureFileRef} type="file" accept="audio/*" aria-label="Native call recording audio" onChange={(event) => {
+            const file = event.target.files?.[0] || null;
+            if (file && !file.type.startsWith('audio/')) { toast.error('Choose an audio recording file only.'); event.target.value = ''; setCaptureFile(null); return; }
+            setCaptureFile(file);
+          }} />
+          <Text type="secondary" style={{ display: 'block', fontSize: 12, marginTop: 6 }}>{captureFile ? `${captureFile.name} · ${(captureFile.size / 1024 / 1024).toFixed(1)} MB` : 'Choose the audio file saved by the phone dialler.'}</Text>
+        </Form.Item>
+        <Form.Item name="customerPhone" label="Customer phone" rules={[{ required: true, message: 'Customer phone is required.' }, { pattern: /^\+?[0-9\s-]{10,16}$/, message: 'Enter a valid phone number.' }]}><Input inputMode="tel" placeholder="e.g. 9488952933" /></Form.Item>
+        <Form.Item name="direction" label="Call direction" rules={[{ required: true }]}><Select options={[{ value: 'outbound', label: 'Outbound — employee called customer' }, { value: 'inbound', label: 'Inbound — customer called employee' }]} /></Form.Item>
+        <Form.Item name="callerName" label="Customer name (optional)"><Input placeholder="Used only when this is a new lead" /></Form.Item>
+        <Form.Item name="happenedAt" label="Call time (optional)"><DatePicker showTime style={{ width: '100%' }} /></Form.Item>
+        <Form.Item name="consentConfirmed" valuePropName="checked" rules={[{ validator: (_, value) => value ? Promise.resolve() : Promise.reject(new Error('Confirm the recording notice/consent requirement.')) }]}>
+          <Checkbox>I confirm the recording notice/consent requirement was met.</Checkbox>
+        </Form.Item>
+        <Button type="primary" htmlType="submit" block loading={capture.isPending} disabled={!captureFile}>Capture, summarize &amp; update CRM</Button>
+      </Form>
+    </Drawer>
   </main>;
 }

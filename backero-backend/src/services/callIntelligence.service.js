@@ -133,4 +133,66 @@ async function processCallRecording(callId) {
   } catch (error) { call.status = 'failed'; call.processingError = error.message.slice(0, 500); await call.save(); throw error; }
 }
 
-module.exports = { verifyWebhook, normalizePayload, ingestCallWebhook, processCallRecording };
+// Free/no-provider path: an employee shares a recording made by their phone's
+// native dialler. The phone number and direction are supplied at capture time;
+// all CRM matching, storage and AI processing stays identical to provider calls.
+async function captureUploadedRecording({ organizationId, employee, file, customerPhone, direction, happenedAt, consentConfirmed, callerName }) {
+  if (!file?.buffer?.length) throw Object.assign(new Error('A call recording file is required.'), { status: 400 });
+  if (!lastTen(customerPhone)) throw Object.assign(new Error('Enter a valid customer phone number.'), { status: 400 });
+  if (!['inbound', 'outbound'].includes(direction)) throw Object.assign(new Error('Direction must be inbound or outbound.'), { status: 400 });
+  if (!consentConfirmed) throw Object.assign(new Error('Confirm that the call recording notice/consent requirement was met.'), { status: 400 });
+
+  const businessPhone = employee?.phone || employee?.whatsapp || '';
+  const context = { org: { _id: organizationId }, employee, mapping: { consentAnnounced: true } };
+  const normalized = {
+    from: direction === 'inbound' ? customerPhone : businessPhone,
+    to: direction === 'inbound' ? businessPhone : customerPhone,
+    direction,
+    businessNumber: businessPhone,
+    callerName: callerName || null,
+    startedAt: date(happenedAt) || new Date(),
+    endedAt: date(happenedAt) || new Date(),
+  };
+  const fingerprint = crypto.createHash('sha256').update(file.buffer).update(lastTen(customerPhone)).update(direction).digest('hex');
+  const providerCallId = `upload-${fingerprint}`;
+  let call = await CallRecord.findOne({ organizationId, provider: 'manual', providerCallId });
+  if (call) return { call, lead: await Lead.findById(call.lead), duplicate: true };
+
+  call = await CallRecord.create({
+    organizationId, provider: 'manual', providerCallId, direction,
+    from: lastTen(normalized.from), to: lastTen(normalized.to), businessNumber: digits(businessPhone), employee: employee?._id,
+    startedAt: normalized.startedAt, endedAt: normalized.endedAt, consentAnnounced: true, status: 'processing',
+    recording: { mimeType: file.mimetype, fileName: file.originalname },
+    providerPayload: { capture: 'employee_upload', size: file.size },
+  });
+  const lead = await linkLead(call, context, normalized);
+  call.lead = lead._id;
+
+  try {
+    const resourceType = String(file.mimetype || '').startsWith('audio/') ? 'video' : 'raw';
+    const uploaded = await uploadBuffer(file.buffer, { folder: `backero/call-recordings/${organizationId}`, resourceType, filename: file.originalname || 'call-recording' });
+    call.recording.storageUrl = uploaded.secure_url;
+    call.recording.publicId = uploaded.public_id;
+    call.recording.mimeType = file.mimetype || 'audio/mpeg';
+    call.recording.fileName = file.originalname || 'call-recording';
+    if (process.env.GROQ_API_KEY) {
+      call.transcript = await transcribeAudio(file.buffer, call.recording.fileName, call.recording.mimeType);
+      if (call.transcript) [call.summary, call.extracted] = await Promise.all([summarizeTranscript(call.transcript), extractLeadFieldsFromTranscript(call.transcript)]);
+    }
+    call.status = 'ready';
+    await call.save();
+    const refreshedLead = await Lead.findById(lead._id);
+    const entry = refreshedLead?.communicationLogs.find((item) => String(item.callRecordId || '') === String(call._id));
+    if (entry) {
+      entry.content = call.summary || 'Call recording is available.';
+      entry.audioFiles = [{ url: call.recording.storageUrl, publicId: call.recording.publicId, name: call.recording.fileName }];
+      await refreshedLead.save();
+    }
+  } catch (error) {
+    call.status = 'failed'; call.processingError = error.message.slice(0, 500); await call.save();
+    throw error;
+  }
+  return { call, lead, duplicate: false };
+}
+
+module.exports = { verifyWebhook, normalizePayload, ingestCallWebhook, processCallRecording, captureUploadedRecording };

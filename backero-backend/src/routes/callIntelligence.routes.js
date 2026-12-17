@@ -4,7 +4,9 @@ const { authenticate } = require('../middleware/auth.middleware');
 const { orgIsolation } = require('../middleware/orgIsolation.middleware');
 const { authorizeManagerOrAbove, authorizeAdminOrAbove } = require('../middleware/role.middleware');
 const { asyncHandler, sendSuccess, sendError, paginate, paginateResponse } = require('../utils/helpers');
-const { verifyWebhook, ingestCallWebhook, processCallRecording } = require('../services/callIntelligence.service');
+const { verifyWebhook, ingestCallWebhook, processCallRecording, captureUploadedRecording } = require('../services/callIntelligence.service');
+const multer = require('multer');
+const recordingUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 }, fileFilter: (_, file, done) => done(null, file.mimetype.startsWith('audio/')) });
 
 // Human-friendly readiness check. Telephony providers use the POST endpoint
 // below; this GET response avoids a confusing 404 when an admin pastes the
@@ -23,7 +25,26 @@ router.post('/webhook/:provider', asyncHandler(async (req, res) => {
   res.status(202).json({ success: true, data: { callId: result.call._id, leadId: result.lead._id, queued: result.queued } });
 }));
 
-router.use(authenticate, orgIsolation, authorizeManagerOrAbove);
+router.use(authenticate, orgIsolation);
+
+// This is the no-subscription path: Android/iPhone native recordings can be
+// shared into Backero by the employee, then processed exactly like a provider
+// recording. The employee must identify the customer number and confirm notice.
+router.post('/calls/upload', recordingUpload.single('recording'), asyncHandler(async (req, res) => {
+  const result = await captureUploadedRecording({
+    organizationId: req.user.organizationId,
+    employee: req.user,
+    file: req.file,
+    customerPhone: req.body.customerPhone,
+    direction: req.body.direction || 'outbound',
+    happenedAt: req.body.happenedAt,
+    callerName: req.body.callerName,
+    consentConfirmed: String(req.body.consentConfirmed) === 'true',
+  });
+  sendSuccess(res, { call: result.call, lead: result.lead, duplicate: result.duplicate }, result.duplicate ? 'This recording was already captured.' : 'Recording captured and processing completed.', result.duplicate ? 200 : 201);
+}));
+
+router.use(authorizeManagerOrAbove);
 
 router.get('/calls', asyncHandler(async (req, res) => {
   const { page = 1, limit = 30, status, provider, leadId } = req.query;
