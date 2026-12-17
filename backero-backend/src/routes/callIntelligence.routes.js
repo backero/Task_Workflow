@@ -6,6 +6,15 @@ const { authorizeManagerOrAbove, authorizeAdminOrAbove } = require('../middlewar
 const { asyncHandler, sendSuccess, sendError, paginate, paginateResponse } = require('../utils/helpers');
 const { verifyWebhook, ingestCallWebhook, processCallRecording } = require('../services/callIntelligence.service');
 
+// Human-friendly readiness check. Telephony providers use the POST endpoint
+// below; this GET response avoids a confusing 404 when an admin pastes the
+// callback URL into a browser while configuring the provider dashboard.
+router.get('/webhook/:provider', (req, res) => {
+  const provider = String(req.params.provider || '').toLowerCase();
+  if (!['exotel', 'myoperator'].includes(provider)) return sendError(res, 'Unsupported call provider.', 404);
+  res.json({ success: true, data: { provider, status: 'ready', method: 'POST', authentication: 'X-Call-Intelligence-Secret' } });
+});
+
 router.post('/webhook/:provider', asyncHandler(async (req, res) => {
   const provider = String(req.params.provider || '').toLowerCase();
   if (!['exotel', 'myoperator'].includes(provider)) return sendError(res, 'Unsupported call provider.', 404);
