@@ -103,7 +103,29 @@ async function syncEmailLeadsForOrg(organization, io, { manual = false } = {}) {
       assignedAt: assignee ? new Date() : undefined, communicationLogs: [log], lastContactedAt: happenedAt,
     });
     await addEmailQuestion({ organization, lead, subject, body, from: fromHeader, messageId: item.id, happenedAt });
-    if (assignee) await createNotification({ organizationId: organization._id, recipient: assignee._id, title: 'New email lead', message: `${lead.name} wrote: ${subject.slice(0, 100)}`, type: 'crm', priority: 'medium', actionUrl: `/crm/leads/${lead._id}`, reference: { model: 'Lead', id: lead._id }, channels: { inApp: true, whatsapp: true } }, io);
+    // A qualified email lead needs cross-functional visibility immediately:
+    // the assigned CRO owns first response, while Production and Admin can
+    // assess feasibility/capacity without waiting for a manual escalation.
+    const [productionManagers, admins] = await Promise.all([
+      User.find({ organizationId: organization._id, department: 'Production', role: { $in: ['manager', 'admin'] }, isActive: true }).select('_id'),
+      User.find({ organizationId: organization._id, role: { $in: ['super_admin', 'chairman', 'founder', 'admin'] }, isActive: true }).select('_id'),
+    ]);
+    const recipientIds = [...new Set([
+      assignee?._id,
+      ...productionManagers.map((user) => user._id),
+      ...admins.map((user) => user._id),
+    ].filter(Boolean).map(String))];
+    await Promise.all(recipientIds.map((recipient) => createNotification({
+      organizationId: organization._id,
+      recipient,
+      title: 'New qualified email lead',
+      message: `${lead.name} wrote: ${subject.slice(0, 100)}`,
+      type: 'crm',
+      priority: 'medium',
+      actionUrl: `/crm/leads/${lead._id}`,
+      reference: { model: 'Lead', id: lead._id },
+      channels: { inApp: true, whatsapp: true },
+    }, io)));
     created++;
   }
   const result = { processed: (list.data.messages || []).length, created, updated, ignored, syncedAt: new Date() };
