@@ -4,6 +4,7 @@ const { LEAD_STATUS, LEAD_SOURCES } = require('../utils/constants');
 const logger = require('../utils/logger');
 const { handleAdminOperationsMessage } = require('./whatsappOperationsAgent.service');
 const { sendWelcomeAfterOptIn } = require('./clientNurture.service');
+const { findLeadByPhone } = require('./leadContact.service');
 
 // WhatsApp Cloud API sends non-text message types (image, audio, document, ...)
 // without a `text.body` — turn those into a readable placeholder instead of dropping them.
@@ -74,7 +75,7 @@ async function processInboundMessage({ message, senderName }) {
     whatsappMessageId: message.id,
   };
 
-  const lead = await Lead.findOne({ organizationId: org._id, $or: [{ phone: cleanPhone }, { whatsapp: cleanPhone }] });
+  const lead = await findLeadByPhone(org._id, cleanPhone);
 
   if (lead) {
     logEntry.title = 'Inbound WhatsApp message';

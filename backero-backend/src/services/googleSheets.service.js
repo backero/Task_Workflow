@@ -1,5 +1,6 @@
 const axios = require('axios');
 const Lead = require('../models/Lead');
+const { findLeadByPhone } = require('./leadContact.service');
 const Organization = require('../models/Organization');
 const logger = require('../utils/logger');
 
@@ -205,10 +206,8 @@ const processRows = async (organizationId, headers, dataRows, sheetId, sheetGid,
       const rowKey = `${sheetId}_${sheetGid}_row_${i + 2}`;
 
       // Check for existing lead by phone OR by rowKey
-      const existing = await Lead.findOne({
-        organizationId,
-        $or: [{ phone: cleanPhone }, { sheetRowId: rowKey }],
-      });
+      const existing = await findLeadByPhone(organizationId, cleanPhone)
+        || await Lead.findOne({ organizationId, sheetRowId: rowKey });
 
       if (existing) {
         // Update name if it was missing, and update notes if changed

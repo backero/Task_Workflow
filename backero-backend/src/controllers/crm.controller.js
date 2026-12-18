@@ -14,6 +14,7 @@ const { buildIngredientsFromCatalogProduct, computeFormulaCost } = require('../u
 const ProductionQuery = require('../models/ProductionQuery');
 const WaChatSummary = require('../models/WaChatSummary');
 const { generateClientJourneyPDF } = require('../services/clientJourneyPdf.service');
+const { validateUniqueLeadContacts } = require('../services/leadContact.service');
 
 // Individual DMs to the Sales department replace the old WhatsApp-group broadcast
 // (Cloud API can't send to groups at all).
@@ -113,9 +114,8 @@ exports.createLead = asyncHandler(async (req, res) => {
   // "Unassigned" in the Add Lead form submits an empty string, which Mongoose can't cast to ObjectId.
   const assignedTo = req.body.assignedTo || undefined;
 
-  // Check duplicate by phone in org
-  const existing = await Lead.findOne({ organizationId: req.user.organizationId, phone });
-  if (existing) return sendError(res, `Lead with phone ${phone} already exists.`, 409);
+  const contactError = await validateUniqueLeadContacts(req.user.organizationId, { phone, whatsapp });
+  if (contactError) return sendError(res, contactError.message, 409);
 
   const initialStage = status || LEAD_STATUS.NEW;
   const lead = await Lead.create({
@@ -293,6 +293,17 @@ exports.updateLead = asyncHandler(async (req, res) => {
 
   const updates = req.body;
 
+  // A phone can be stored in any of the three contact fields. Validate the
+  // final merged record, not only whichever single field was edited.
+  if (['phone', 'phone2', 'whatsapp'].some((field) => updates[field] !== undefined)) {
+    const contactError = await validateUniqueLeadContacts(req.user.organizationId, {
+      phone: updates.phone ?? existing.phone,
+      phone2: updates.phone2 ?? existing.phone2,
+      whatsapp: updates.whatsapp ?? existing.whatsapp,
+    }, { excludeLeadId: existing._id });
+    if (contactError) return sendError(res, contactError.message, 409);
+  }
+
   // inCharge (the production end-to-end owner handoff) may only be set/changed by admin or the
   // two intake reps who actually make that handoff call — assignedTo itself stays open to
   // whoever's doing first-contact/KYC entry, no restriction there.
@@ -328,11 +339,11 @@ exports.updateLead = asyncHandler(async (req, res) => {
     setFields.stageHistory = prev;
   }
 
-  const lead = await Lead.findOneAndUpdate(
-    { _id: req.params.id, organizationId: req.user.organizationId },
-    { $set: setFields },
-    { new: true, runValidators: false }
-  );
+  // Save the document rather than using findOneAndUpdate so Lead's contact-key
+  // hook runs and the database uniqueness index remains correct after edits.
+  Object.assign(existing, setFields);
+  await existing.save();
+  const lead = existing;
 
   // Write-back to Google Sheets (async, non-blocking)
   Organization.findById(req.user.organizationId).select('googleSheets').then((org) => {

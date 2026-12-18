@@ -6,6 +6,7 @@ const { asyncHandler, sendSuccess } = require('../utils/helpers');
 const { createNotification } = require('../services/notification.service');
 const whatsappCloud = require('../services/whatsappCloud.service');
 const logger = require('../utils/logger');
+const { validateUniqueLeadContacts } = require('../services/leadContact.service');
 
 // Create new lead
 router.post('/', authenticate, orgIsolation, asyncHandler(async (req, res) => {
@@ -15,12 +16,18 @@ router.post('/', authenticate, orgIsolation, asyncHandler(async (req, res) => {
     return res.status(400).json({ error: 'name and phone are required' });
   }
 
+  const contactError = await validateUniqueLeadContacts(req.user.organizationId, {
+    phone,
+    whatsapp: whatsappPhone || phone,
+  });
+  if (contactError) return res.status(409).json({ error: contactError.message });
+
   const lead = await Lead.create({
     organizationId: req.user.organizationId,
     name,
     email,
     phone,
-    whatsappPhone: whatsappPhone || phone,
+    whatsapp: whatsappPhone || phone,
     company,
     source: source || 'website',
     productInterest: productInterest || [],

@@ -7,6 +7,7 @@ const drive = require('./googleDrive.service');
 const { createNotification } = require('./notification.service');
 const { LEAD_SOURCES, LEAD_STATUS } = require('../utils/constants');
 const logger = require('../utils/logger');
+const { findLeadByPhone } = require('./leadContact.service');
 
 // Only treat commercial manufacturing requests as leads. A generic "price",
 // "order" or system alert must never turn a vendor such as DigitalOcean into a
@@ -87,13 +88,17 @@ async function syncEmailLeadsForOrg(organization, io, { manual = false } = {}) {
     if (!looksLikeLead({ subject, body, from })) { ignored++; continue; }
     const happenedAt = data.internalDate ? new Date(Number(data.internalDate)) : new Date();
     const log = { type: 'email', title: subject.slice(0, 220), content: `From: ${fromHeader}\n\n${body}`, happenedAt, gmailMessageId: item.id };
-    let lead = await Lead.findOne({ organizationId: organization._id, email: from });
+    const extractedPhone = phoneFrom(`${subject}\n${body}`);
+    // An email address can change, but a confirmed mobile number must still
+    // resolve to the one existing client instead of creating a second record.
+    let lead = await Lead.findOne({ organizationId: organization._id, email: from })
+      || (extractedPhone ? await findLeadByPhone(organization._id, extractedPhone) : null);
     if (lead) {
       lead.communicationLogs.push(log); lead.lastContactedAt = happenedAt; await lead.save();
       await addEmailQuestion({ organization, lead, subject, body, from: fromHeader, messageId: item.id, happenedAt });
       updated++; continue;
     }
-    const phone = phoneFrom(`${subject}\n${body}`) || `email:${crypto.createHash('sha256').update(from).digest('hex').slice(0, 12)}`;
+    const phone = extractedPhone || `email:${crypto.createHash('sha256').update(from).digest('hex').slice(0, 12)}`;
     const assignee = await User.findOne({ organizationId: organization._id, department: 'Sales', isActive: true }).sort({ createdAt: 1 });
     lead = await Lead.create({
       organizationId: organization._id,

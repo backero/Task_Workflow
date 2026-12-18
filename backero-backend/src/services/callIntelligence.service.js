@@ -8,6 +8,7 @@ const User = require('../models/User');
 const { uploadBuffer } = require('../utils/cloudinary');
 const { transcribeAudio, extractLeadFieldsFromTranscript, summarizeTranscript } = require('../utils/groq');
 const logger = require('../utils/logger');
+const { findLeadByPhone } = require('./leadContact.service');
 
 const digits = (value) => String(value || '').replace(/\D/g, '');
 const lastTen = (value) => digits(value).slice(-10);
@@ -56,8 +57,7 @@ async function contextFor(normalized) {
 }
 
 async function leadForPhone(orgId, phone) {
-  const suffix = new RegExp(`${lastTen(phone)}$`);
-  return Lead.findOne({ organizationId: orgId, $or: [{ phone: suffix }, { phone2: suffix }, { whatsapp: suffix }] }).sort({ updatedAt: -1 });
+  return findLeadByPhone(orgId, phone);
 }
 
 async function linkLead(call, context, normalized) {
