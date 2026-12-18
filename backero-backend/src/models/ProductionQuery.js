@@ -34,6 +34,9 @@ const productionQuerySchema = new mongoose.Schema({
   // Lead.customFormulas[].attachments (name/url/type), kept as two arrays since a query and its
   // answer are logged/edited at different times and a rep may want to attach evidence to either.
   attachments: [{ name: String, url: String, type: String }],
+  // Idempotency key for questions copied from the Gmail lead inbox. A polling
+  // retry must never add the same customer email twice to the Q&A queue.
+  gmailMessageId: { type: String, index: true, sparse: true },
   answerAttachments: [{ name: String, url: String, type: String }],
   editedAt: { type: Date },
   // Soft delete — "Delete" strikes the card through instead of removing the record, so the
