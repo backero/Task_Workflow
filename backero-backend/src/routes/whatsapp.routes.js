@@ -5,7 +5,7 @@ const { authenticate } = require('../middleware/auth.middleware');
 const { authorizeAdminOrAbove } = require('../middleware/role.middleware');
 const { asyncHandler, sendSuccess } = require('../utils/helpers');
 const { getStatus, getQRCode, isConnected, reinitWhatsApp, sendTaskAssigned, getJoinedGroups, joinGroupViaLink, getDebugInfo, sendGroupMessage, sendTaskOverdueGroup } = require('../services/whatsapp.service');
-const { runDailyReport, runOverdueTaskCheck } = require('../services/automation.service');
+const { runDailyReport, runManagementActionBriefing, runOverdueTaskCheck } = require('../services/automation.service');
 const { handleInboundWhatsAppWebhook } = require('../services/whatsappInbound.service');
 const { getAgentStatus } = require('../services/whatsappOperationsAgent.service');
 const croSync = require('../services/whatsappCroSync.service');
@@ -263,6 +263,14 @@ router.post('/test-report', asyncHandler(async (req, res) => {
   const phones = Array.isArray(req.body?.phones) && req.body.phones.length > 0 ? req.body.phones : null;
   runDailyReport(phones).catch(() => {});
   sendSuccess(res, {}, `Daily report triggered → ${phones ? phones.join(', ') : 'all admins'} — check WhatsApp in 10 seconds`);
+}));
+
+// POST /api/whatsapp/test-management-briefing — admin can preview today's
+// combined lead/task/stock/marketplace action list without waiting for 9:20 AM.
+router.post('/test-management-briefing', authorizeAdminOrAbove, asyncHandler(async (req, res) => {
+  const phones = Array.isArray(req.body?.phones) && req.body.phones.length > 0 ? req.body.phones : null;
+  runManagementActionBriefing(phones).catch(logger.error);
+  sendSuccess(res, {}, `Management briefing triggered${phones ? ` for ${phones.join(', ')}` : ' for leadership'} — check WhatsApp shortly`);
 }));
 
 // POST /api/whatsapp/run-overdue-check — manually run overdue task check right now

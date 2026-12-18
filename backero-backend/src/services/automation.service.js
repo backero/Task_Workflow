@@ -80,6 +80,13 @@ const startAutomationEngine = (socketIo) => {
     runLongUnfollowedClientDigest().catch(logger.error);
   });
 
+  // At 9:20 AM IST, leadership receives one concise action list. It is kept
+  // separate from the detailed 9 PM report: this is for deciding what needs
+  // attention at the start of the working day.
+  cron.schedule('50 3 * * *', () => {  // 9:20 AM IST = 3:50 AM UTC
+    runManagementActionBriefing().catch(logger.error);
+  });
+
   // Every day at 2 PM IST: midday overdue follow-up check
   cron.schedule('30 8 * * *', () => {  // 2 PM IST = 8:30 AM UTC
     runOverdueFollowUpCheck().catch(logger.error);
@@ -817,6 +824,94 @@ const runDueTodayTaskReminder = async () => {
   logger.info(`[DueToday] Sent to ${sent} department(s), ${tasks.length} tasks total`);
 };
 
+// One short, decision-ready brief for leadership at the start of the day.
+// Individual reminders/escalations still go to the actual owner elsewhere;
+// this gives Admin + Production Manager the combined business picture.
+const runManagementActionBriefing = async (targetPhones = null) => {
+  const now = new Date();
+  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  const fourHoursAgo = new Date(now.getTime() - 4 * 60 * 60 * 1000);
+  const orgs = await Organization.find({ isActive: true }).select('_id name');
+
+  for (const org of orgs) {
+    const [newUncontacted, highPriorityIdle, overdueFollowUps, overdueTasks, lowStock, snapshots] = await Promise.all([
+      Lead.find({
+        organizationId: org._id,
+        createdAt: { $lt: oneDayAgo },
+        $or: [{ lastContactedAt: null }, { lastContactedAt: { $lt: oneDayAgo } }],
+        status: { $nin: [LEAD_STATUS.LOST, LEAD_STATUS.WON, LEAD_STATUS.DISPATCHED] },
+      }).select('name assignedTo createdAt').sort({ createdAt: 1 }).limit(5).lean(),
+      Lead.find({
+        organizationId: org._id,
+        priority: { $in: ['high', 'critical'] },
+        status: { $nin: [LEAD_STATUS.LOST, LEAD_STATUS.WON, LEAD_STATUS.DISPATCHED] },
+        $or: [{ lastContactedAt: null, createdAt: { $lt: fourHoursAgo } }, { lastContactedAt: { $lt: fourHoursAgo } }],
+      }).select('name priority').sort({ priority: -1, createdAt: 1 }).limit(5).lean(),
+      Lead.countDocuments({ organizationId: org._id, nextFollowUpAt: { $lt: now }, status: { $nin: [LEAD_STATUS.LOST, LEAD_STATUS.WON, LEAD_STATUS.DISPATCHED] } }),
+      Task.countDocuments({ organizationId: org._id, dueDate: { $lt: now }, status: { $nin: ['Completed', 'Achieved', 'Cancelled'] } }),
+      Product.countDocuments({ organizationId: org._id, isActive: true, $expr: { $lte: ['$currentStock', '$minStockLevel'] } }),
+      // Marketplace snapshots are currently written by platform collectors
+      // without an organization field. They are the single Backero account's
+      // latest values, so use the most recent snapshot per platform.
+      MarketflowSnapshot.find({}).sort({ syncedAt: -1 }).lean(),
+    ]);
+
+    const platformRows = [];
+    const seenPlatforms = new Set();
+    for (const snapshot of snapshots) {
+      if (seenPlatforms.has(snapshot.platform)) continue;
+      seenPlatforms.add(snapshot.platform);
+      const home = snapshot.data?.account_metrics?.home || snapshot.data?.kpis || {};
+      const orders = Number(home.orders_today ?? home.orders ?? home.orders_7d ?? 0) || 0;
+      const sales = Number(home.sales_today ?? home.revenue_today ?? home.revenue ?? 0) || 0;
+      platformRows.push(`${String(snapshot.platform || '').toUpperCase()}: ${orders} orders${sales ? ` / INR ${Math.round(sales).toLocaleString('en-IN')}` : ''}`);
+    }
+
+    const sections = [
+      `New leads awaiting first contact: ${newUncontacted.length}${newUncontacted.length ? ` (${newUncontacted.map((lead) => lead.name).join(', ')})` : ''}`,
+      `High-priority idle leads: ${highPriorityIdle.length}${highPriorityIdle.length ? ` (${highPriorityIdle.map((lead) => lead.name).join(', ')})` : ''}`,
+      `Follow-ups overdue: ${overdueFollowUps}`,
+      `Tasks overdue: ${overdueTasks}`,
+      `Low stock: ${lowStock}`,
+      `Marketplace: ${platformRows.length ? platformRows.join(' | ') : 'No fresh platform snapshot'}`,
+    ];
+    const message = sections.join('\n');
+
+    let recipients;
+    if (targetPhones?.length) {
+      recipients = targetPhones.map((phone) => ({ phone }));
+    } else {
+      recipients = await User.find({
+        organizationId: org._id,
+        isActive: true,
+        $or: [
+          { role: { $in: [ROLES.SUPER_ADMIN, ROLES.CHAIRMAN, ROLES.FOUNDER, ROLES.ADMIN] } },
+          { role: ROLES.MANAGER, department: DEPARTMENTS.PRODUCTION },
+        ],
+      }).select('_id phone whatsapp settings').lean();
+    }
+
+    await Promise.all(recipients.map(async (recipient) => {
+      if (recipient._id) {
+        await createNotification({
+          organizationId: org._id,
+          recipient: recipient._id,
+          title: 'Daily management action briefing',
+          message,
+          type: 'system',
+          priority: (overdueTasks || overdueFollowUps || highPriorityIdle.length) ? 'high' : 'medium',
+          actionUrl: '/dashboard/founder',
+          channels: { inApp: true, whatsapp: true },
+        }, io);
+      }
+      const phone = recipient.whatsapp || recipient.phone;
+      if (phone && recipient.settings?.notifications?.whatsapp !== false) {
+        await sendGenericAlert(phone, { title: 'Daily Management Briefing', message, actionUrl: '/dashboard/founder' }).catch(() => {});
+      }
+    }));
+  }
+};
+
 const runFollowUpReminders = async () => {
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -957,8 +1052,12 @@ const runDailyReport = async (targetPhones = null) => {
       // Live Automation platform snapshots (Flipkart, Meesho, Snapdeal revenue/orders)
       safe((async () => {
         const snapshots = {};
-        const docs = await MarketflowSnapshot.find({ organizationId: org._id }).lean();
+        // Marketplace collectors store the single Backero seller account's
+        // snapshots globally, not per organisation. Selecting by organisation
+        // here returned nothing and made the daily report look empty.
+        const docs = await MarketflowSnapshot.find({}).sort({ syncedAt: -1 }).lean();
         for (const doc of docs) {
+          if (snapshots[doc.platform]) continue;
           const revenue = doc.data?.account_metrics?.home?.sales_today || doc.data?.kpis?.revenue_today || 0;
           const orders = doc.data?.account_metrics?.home?.orders_today || doc.data?.kpis?.orders_7d || 0;
           if (revenue || orders) snapshots[doc.platform] = { revenue, orders, platform: doc.platform };
@@ -1370,4 +1469,4 @@ const runAdminRemindersCheck = async () => {
   }
 };
 
-module.exports = { startAutomationEngine, runOverdueTaskCheck, runTaskUpdateSlaCheck, runWeeklyStockDigest, runMonthlyStockDigest, runOverdueInvoiceCheck, runDailyReport, runOverdueFollowUpCheck, runStaleLedCheck, runLongUnfollowedClientDigest, runWeeklyTeamRewardCheck, runAdminRemindersCheck, runReorderReminderCheck, runRemainderCheck };
+module.exports = { startAutomationEngine, runOverdueTaskCheck, runTaskUpdateSlaCheck, runWeeklyStockDigest, runMonthlyStockDigest, runOverdueInvoiceCheck, runDailyReport, runManagementActionBriefing, runOverdueFollowUpCheck, runStaleLedCheck, runLongUnfollowedClientDigest, runWeeklyTeamRewardCheck, runAdminRemindersCheck, runReorderReminderCheck, runRemainderCheck };
