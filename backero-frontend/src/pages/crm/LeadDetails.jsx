@@ -7,13 +7,14 @@ import {
   Clock, CheckCircle2, Pencil, X, MessageCircle, HelpCircle, Send,
   ClipboardList, ExternalLink, FileText, Flag, RefreshCw, Package,
   Settings, Truck, XCircle, Wrench, CircleDot, Handshake, Monitor,
-  ImagePlus, Plus,
+  ImagePlus, Plus, FileDown,
 } from 'lucide-react';
 import { Button, Card, Col, Drawer, Empty, Input, Row, Select, Space, Tag, Typography } from 'antd';
 import api from '../../api/axios';
 import { clsx } from 'clsx';
 import { format, isValid } from 'date-fns';
 import toast from 'react-hot-toast';
+import { downloadClientSummary } from '../../utils/leadHelpers';
 
 const { Text, Title, Paragraph } = Typography;
 
@@ -71,6 +72,7 @@ export default function LeadDetails() {
   const [editMode, setEditMode] = useState(false);
   const [editProductInterest, setEditProductInterest] = useState([]);
   const [piInput, setPiInput] = useState('');
+  const [downloadingSummary, setDownloadingSummary] = useState(false);
 
   const { register: regEdit, handleSubmit: handleEditSubmit, reset: resetEdit, control: editControl } = useForm();
   const [updateMode, setUpdateMode] = useState(false);
@@ -202,6 +204,7 @@ export default function LeadDetails() {
             <Title level={4} style={{ marginBottom: 0 }}>{lead.name}</Title>
             <Tag color={STAGE_COLOR[lead.status] || 'default'}>{lead.status}</Tag>
             <Button size="small" icon={<Pencil size={13} />} onClick={() => { setEditMode(true); resetEdit({ ...lead, assignedTo: lead.assignedTo?._id || '' }); setEditProductInterest(lead?.productInterest || []); setPiInput(''); }}>Edit</Button>
+            <Button size="small" icon={<FileDown size={13} />} loading={downloadingSummary} onClick={async () => { setDownloadingSummary(true); await downloadClientSummary(lead._id, lead.name); setDownloadingSummary(false); }}>Summary PDF</Button>
             {lead.isConverted ? (
               <Button size="small" icon={<ExternalLink size={13} />} style={{ color: '#15803d', borderColor: '#86efac', background: '#f0fdf4' }} onClick={() => navigate(`/workflow/${lead.convertedToTask?._id || ''}`)}>View Project</Button>
             ) : (lead.status === 'Payment Pending' || lead.status === 'In Progress') ? (
@@ -235,7 +238,7 @@ export default function LeadDetails() {
       <Row gutter={24}>
         {/* Left column: Info + pipeline */}
         <Col span={16}>
-          <Space direction="vertical" style={{ width: '100%' }} size={20}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={20}>
 
             {/* Pipeline stage mover */}
             <Card>
@@ -395,7 +398,7 @@ export default function LeadDetails() {
 
         {/* Right column: Activity Timeline */}
         <Col span={8}>
-          <Space direction="vertical" style={{ width: '100%' }} size={16}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={16}>
             <Card>
               {(() => {
                 const events = [];
@@ -511,7 +514,7 @@ export default function LeadDetails() {
                   description={<><div><Text type="secondary" style={{ fontSize: 13 }}>No queries raised yet</Text></div><Text type="secondary" style={{ fontSize: 11 }}>Queries are raised from Product Development</Text></>}
                 />
               ) : (
-                <Space direction="vertical" style={{ width: '100%' }} size={16}>
+                <Space orientation="vertical" style={{ width: '100%' }} size={16}>
                   {leadQueries.map(q => (
                     <Card key={q._id} size="small" styles={{ body: { padding: 0 } }} style={{ overflow: 'hidden' }}>
                       <div style={{ background: '#fafafa', padding: 12 }}>
@@ -579,7 +582,7 @@ export default function LeadDetails() {
                   description={<><div><Text type="secondary" style={{ fontSize: 13 }}>No communication logs yet</Text></div><Text type="secondary" style={{ fontSize: 11 }}>Add call transcripts, WhatsApp chats, or meeting notes</Text></>}
                 />
               ) : (
-                <Space direction="vertical" style={{ width: '100%' }} size={10}>
+                <Space orientation="vertical" style={{ width: '100%' }} size={10}>
                   {[...lead.communicationLogs].sort((a, b) => new Date(b.happenedAt) - new Date(a.happenedAt)).map((log, i) => {
                     const TypeIcon = FOLLOWUP_ICONS[log.type] || FileText;
                     const TYPE_COLOR = { call: 'green', whatsapp: 'green', meeting: 'blue', email: 'purple', other: 'default' };
@@ -613,7 +616,7 @@ export default function LeadDetails() {
 
             {/* Lead metadata */}
             <Card size="small">
-              <Space direction="vertical" size={2}>
+              <Space orientation="vertical" size={2}>
                 <Text type="secondary" style={{ fontSize: 12 }}>Created: {format(new Date(lead.createdAt), 'dd MMM yyyy')}</Text>
                 {lead.lastContactedAt && <Text type="secondary" style={{ fontSize: 12 }}>Last contact: {format(new Date(lead.lastContactedAt), 'dd MMM yyyy')}</Text>}
                 {lead.convertedAt && <Text style={{ fontSize: 12, color: '#16a34a' }}>Won: {format(new Date(lead.convertedAt), 'dd MMM yyyy')}</Text>}
@@ -626,7 +629,7 @@ export default function LeadDetails() {
 
       {/* Send WhatsApp Update Drawer */}
       <Drawer
-        open={updateMode} onClose={() => setUpdateMode(false)} width={420}
+        open={updateMode} onClose={() => setUpdateMode(false)} size={420}
         title="Send WhatsApp Update"
         footer={
           <Space style={{ width: '100%' }}>
@@ -645,7 +648,7 @@ export default function LeadDetails() {
           </Space>
         }
       >
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           <Text type="secondary" style={{ fontSize: 13 }}>Sending to: {lead.whatsapp || lead.phone}</Text>
           <div>
             <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Select Update</Text>
@@ -674,7 +677,7 @@ export default function LeadDetails() {
 
       {/* Stage Shift Confirmation Drawer */}
       <Drawer
-        open={!!pendingStage} onClose={() => setPendingStage(null)} width={420}
+        open={!!pendingStage} onClose={() => setPendingStage(null)} size={420}
         title={`Move Lead to "${pendingStage}"`}
         footer={
           <Space style={{ width: '100%' }}>
@@ -699,7 +702,7 @@ export default function LeadDetails() {
 
       {/* Lost Reason Drawer */}
       <Drawer
-        open={showLostModal} onClose={() => setShowLostModal(false)} width={420}
+        open={showLostModal} onClose={() => setShowLostModal(false)} size={420}
         title="Mark as Lost"
         footer={
           <Space style={{ width: '100%' }}>
@@ -718,7 +721,7 @@ export default function LeadDetails() {
         }
       >
         <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 16 }}>Why is this lead being closed?</Text>
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           <div>
             <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Reason *</Text>
             <Select style={{ width: '100%' }} value={lostReason} onChange={setLostReason} options={LOST_REASONS.map((r) => ({ label: r, value: r }))} />
@@ -732,7 +735,7 @@ export default function LeadDetails() {
 
       {/* Deal Value Drawer */}
       <Drawer
-        open={showDealValueModal} onClose={() => setShowDealValueModal(false)} width={420}
+        open={showDealValueModal} onClose={() => setShowDealValueModal(false)} size={420}
         title="Confirm Deal Value"
         footer={
           <Space style={{ width: '100%' }}>
@@ -770,7 +773,7 @@ export default function LeadDetails() {
 
       {/* Add Communication Log Drawer */}
       <Drawer
-        open={showCommModal} onClose={() => setShowCommModal(false)} width={480}
+        open={showCommModal} onClose={() => setShowCommModal(false)} size={480}
         title="Add Communication Log"
         footer={
           <Space style={{ width: '100%' }}>
@@ -795,7 +798,7 @@ export default function LeadDetails() {
         }
       >
         <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 16 }}>Record a call, paste a chat, or add meeting notes</Text>
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           <Row gutter={12}>
             <Col span={12}>
               <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Type</Text>
@@ -869,7 +872,7 @@ export default function LeadDetails() {
 
       {/* Sample Stage Drawer — collect product interest + estimated value */}
       <Drawer
-        open={showSampleModal} onClose={() => setShowSampleModal(false)} width={420}
+        open={showSampleModal} onClose={() => setShowSampleModal(false)} size={420}
         title="Move to Sample"
         footer={
           <Space style={{ width: '100%' }}>
@@ -889,7 +892,7 @@ export default function LeadDetails() {
         }
       >
         <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 16 }}>Confirm the products and value before sending a sample</Text>
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           <div>
             <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Product Interest *</Text>
             <Space size={6} wrap style={{ marginBottom: 8 }}>
@@ -936,7 +939,7 @@ export default function LeadDetails() {
 
       {/* Edit Lead Drawer */}
       <Drawer
-        open={editMode} onClose={() => setEditMode(false)} width={560}
+        open={editMode} onClose={() => setEditMode(false)} size={560}
         title="Edit Lead"
         footer={
           <Space style={{ width: '100%' }}>
@@ -945,7 +948,7 @@ export default function LeadDetails() {
           </Space>
         }
       >
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           <Row gutter={12}>
             <Col span={12}><Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Full Name</Text><Input {...regEdit('name')} defaultValue={lead.name} /></Col>
             <Col span={12}><Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Phone</Text><Input {...regEdit('phone')} defaultValue={lead.phone} /></Col>

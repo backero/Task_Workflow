@@ -7,9 +7,9 @@ import clsx from 'clsx';
 import LeadWhatsAppChat from '../../components/crm/LeadWhatsAppChat';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
-import { History, Clock, Clipboard, IndianRupee } from 'lucide-react';
+import { History, Clock, Clipboard, IndianRupee, Download } from 'lucide-react';
 import { PILL, SUB_STAGE_PILL, StatCard } from './sampleTheme';
-import { customerId } from '../../utils/leadHelpers';
+import { customerId, downloadClientSummary } from '../../utils/leadHelpers';
 import EditKycModal from './EditKycModal';
 import { CreateCatalogProductModal } from './CreateCatalogProductModal';
 import ProductDetailModal from './ProductDetailModal';
@@ -694,6 +694,12 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
   // once the order loads, so it can't be used as the starting tab itself.
   const [tab, setTab] = useState(initialTab && initialTab !== 'Production' ? initialTab : 'Overview');
   const [maximized, setMaximized] = useState(false);
+  const [downloadingSummary, setDownloadingSummary] = useState(false);
+  const handleDownloadSummary = async () => {
+    setDownloadingSummary(true);
+    await downloadClientSummary(leadId, lead?.name);
+    setDownloadingSummary(false);
+  };
 
   // Prevent page scroll when modal opens
   useEffect(() => {
@@ -1464,6 +1470,14 @@ export default function SampleLeadDetail({ leadId, onClose, initialTab, initialO
             <p className="text-xs text-[#6b6155]">{lead?.company || '—'} · {lead?.phone}</p>
           </div>
           <div className="flex items-center gap-1.5">
+            <button
+              onClick={handleDownloadSummary}
+              disabled={downloadingSummary}
+              title="Download end-to-end client summary as PDF"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg hover:bg-[#e7e2d6] text-[#6b6155] hover:text-[#1c1917] text-xs font-semibold disabled:opacity-50"
+            >
+              <Download className="w-3.5 h-3.5" /> {downloadingSummary ? 'Preparing…' : 'Summary PDF'}
+            </button>
             <button onClick={() => setMaximized((m) => !m)} title={maximized ? 'Restore' : 'Maximize'} className="w-9 h-9 rounded-lg hover:bg-[#e7e2d6] flex items-center justify-center text-[#8a8171] hover:text-[#1c1917] text-base">{maximized ? '🗗' : '🗖'}</button>
             <button onClick={onClose} className="w-9 h-9 rounded-lg hover:bg-[#e7e2d6] flex items-center justify-center text-[#8a8171] hover:text-[#1c1917] text-lg">✕</button>
           </div>

@@ -1,3 +1,22 @@
+import api from '../api/axios';
+import toast from 'react-hot-toast';
+
+// Client Journey Summary — one end-to-end PDF covering KYC entry, Q&A, sample sub-stages,
+// R&D/product payments and invoices for this lead. Shared by SampleLeadDetail.jsx and
+// LeadDetails.jsx so both "Summary PDF" buttons download the identical report.
+export async function downloadClientSummary(leadId, leadName) {
+  try {
+    const blob = await api.get(`/crm/leads/${leadId}/journey/pdf`, { responseType: 'blob' }).then((r) => r.data);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeName = (leadName || 'client').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+    a.href = url; a.download = `client-summary-${safeName}.pdf`; a.click();
+    URL.revokeObjectURL(url);
+  } catch {
+    toast.error('Could not generate client summary');
+  }
+}
+
 // A short, human-readable reference for a lead/customer — the "golden thread" the
 // sample production.html reference mirrors as "Customer ID". Derived purely from the
 // lead's own Mongo _id (same last-4-of-id scheme already used server-side to build

@@ -11,6 +11,9 @@ const { createNotification } = require('../services/notification.service');
 const { appendLeadToSheet, updateLeadInSheet } = require('../services/googleSheets.service');
 const { sendSampleDispatchedToClient, sendDispatchedFeedbackRequest, sendNewLeadAlertDM, sendActiveClientStageUpdate, sendDispatchedWithMedia, uploadMedia } = require('../services/whatsappCloud.service');
 const { buildIngredientsFromCatalogProduct, computeFormulaCost } = require('../utils/productionHelpers');
+const ProductionQuery = require('../models/ProductionQuery');
+const WaChatSummary = require('../models/WaChatSummary');
+const { generateClientJourneyPDF } = require('../services/clientJourneyPdf.service');
 
 // Individual DMs to the Sales department replace the old WhatsApp-group broadcast
 // (Cloud API can't send to groups at all).
@@ -2121,5 +2124,123 @@ exports.createSampleInvoice = asyncHandler(async (req, res) => {
   await lead.save({ validateBeforeSave: false });
 
   sendSuccess(res, { invoice }, 'Sample invoice created');
+});
+
+// Client Journey Summary — one end-to-end timeline of everything that happened with this
+// client (KYC entry, Q&A asked/answered, sample sub-stage moves, R&D/product payments,
+// invoices, dispatch), merged from the several places this data actually lives and sorted
+// chronologically. Shared by the JSON preview and the PDF download below.
+async function buildLeadJourney(leadId, organizationId) {
+  const lead = await Lead.findOne({ _id: leadId, organizationId })
+    .populate('assignedTo', 'firstName lastName')
+    .populate('inCharge', 'firstName lastName')
+    .populate('samples.invoiceId', 'invoiceNumber type status totalAmount paidAmount balanceAmount issueDate paidDate lineItems')
+    .populate('samples.finalInvoiceId', 'invoiceNumber type status totalAmount paidAmount balanceAmount issueDate paidDate lineItems')
+    .populate('sampleDetails.sampleInvoiceId', 'invoiceNumber type status totalAmount paidAmount balanceAmount issueDate paidDate lineItems')
+    .populate('followUps.performedBy', 'firstName lastName')
+    .populate('sampleDetails.teamUpdates.postedBy', 'firstName lastName')
+    .lean();
+  if (!lead) return null;
+
+  const [queries, chatSummary] = await Promise.all([
+    ProductionQuery.find({ organizationId, leadId, deleted: false }).sort({ createdAt: 1 })
+      .populate('answeredBy', 'firstName lastName').lean(),
+    WaChatSummary.findOne({ organizationId, leadId }).lean(),
+  ]);
+
+  const timeline = [];
+  const add = (date, type, title, detail, amount) => { if (date) timeline.push({ date, type, title, detail: detail || '', amount: amount || 0 }); };
+
+  add(lead.createdAt, 'entry', 'Client entered (KYC)',
+    `Source: ${lead.source || 'N/A'}${lead.productInterest?.length ? ' · Interest: ' + lead.productInterest.join(', ') : ''}`);
+
+  (lead.stageHistory || []).forEach((h) => add(h.enteredAt, 'stage', `Moved to stage: ${h.stage}`));
+
+  (lead.sampleDetails?.subStageHistory || []).forEach((h) => add(h.enteredAt, 'sample-stage', `Sample stage: ${h.subStage}`));
+
+  if (lead.sampleDetails?.paidAt) {
+    add(lead.sampleDetails.paidAt, 'payment', 'R&D / sampling fee received',
+      `₹${lead.sampleDetails.chargeAmount || 0} · ${lead.sampleDetails.paymentMode || ''}${lead.sampleDetails.paymentTxnRef ? ' · Ref: ' + lead.sampleDetails.paymentTxnRef : ''}`,
+      lead.sampleDetails.chargeAmount);
+  }
+  if (lead.sampleDetails?.sentDate) add(lead.sampleDetails.sentDate, 'sample-sent', 'Sample dispatched', lead.sampleDetails.courier ? `Courier: ${lead.sampleDetails.courier}` : '');
+
+  (lead.productLinks || []).forEach((p) => {
+    if (p.paidAt) add(p.paidAt, 'payment', `Payment received — ${p.name}`, `₹${p.chargeAmount || 0}${p.paymentTxnRef ? ' · Ref: ' + p.paymentTxnRef : ''}`, p.chargeAmount);
+  });
+
+  queries.forEach((q) => {
+    add(q.createdAt, 'question', `Question asked: ${q.title}`, q.description);
+    if (q.answer) add(q.answeredAt || q.createdAt, 'answer', 'Answered', `${q.answeredBy ? `${q.answeredBy.firstName || ''} ${q.answeredBy.lastName || ''}`.trim() + ': ' : ''}${q.answer}`);
+  });
+
+  // Invoices/quotations we raised for this client — kept as full objects (with line items)
+  // for their own dedicated section, in addition to a short timeline mention of each.
+  const invoices = [];
+  const invoicesSeen = new Set();
+  const addInvoice = (inv) => {
+    if (!inv || invoicesSeen.has(String(inv._id))) return;
+    invoicesSeen.add(String(inv._id));
+    invoices.push(inv);
+    add(inv.issueDate, 'invoice', `${inv.type === 'quotation' ? 'Quotation' : 'Invoice'} ${inv.invoiceNumber} raised`, `₹${inv.totalAmount || 0} · ${inv.status}`);
+    if (inv.paidDate) add(inv.paidDate, 'invoice-paid', `${inv.invoiceNumber} paid`, `₹${inv.paidAmount || 0}`, inv.paidAmount);
+  };
+  if (lead.sampleDetails?.sampleInvoiceId) addInvoice(lead.sampleDetails.sampleInvoiceId);
+  (lead.samples || []).forEach((s) => {
+    (s.timeline || []).forEach((t) => add(t.at, 'sample-event', t.event));
+    if (s.sentAt) add(s.sentAt, 'sample-sent', `Sample sent${s.productId ? ` — ${s.productId}` : ''}`, s.awb ? `Courier: ${s.courier || ''} · AWB: ${s.awb}` : (s.courier || ''));
+    if (s.invoiceId) addInvoice(s.invoiceId);
+    if (s.finalInvoiceId) addInvoice(s.finalInvoiceId);
+  });
+
+  // Internal work-progress log (Sample Production's "+ Team Update" notes) — what work was
+  // actually done and when, as logged by the team, not what was told to the client.
+  (lead.sampleDetails?.teamUpdates || []).forEach((u) => {
+    add(u.postedAt, 'work-update', 'Work update',
+      `${u.postedBy ? `${u.postedBy.firstName || ''} ${u.postedBy.lastName || ''}`.trim() + ': ' : ''}${u.text}`);
+  });
+
+  // Client-facing progress messages (the milestone updates sent over WhatsApp via "Send Update",
+  // e.g. "Raw materials purchased", "Production started") — logged as a 'whatsapp' follow-up
+  // whose note is prefixed "Client update sent:". Every other follow-up (calls, meetings, demos)
+  // is included too, under its own label.
+  (lead.followUps || []).forEach((f) => {
+    const sentUpdate = f.type === 'whatsapp' && /^Client update sent:/.test(f.notes || '');
+    const by = f.performedBy ? `${f.performedBy.firstName || ''} ${f.performedBy.lastName || ''}`.trim() : '';
+    if (sentUpdate) {
+      add(f.scheduledAt, 'client-update', 'Update sent to client (WhatsApp)',
+        `${(f.notes || '').replace(/^Client update sent:\s*/, '').replace(/^"|"$/g, '')}${by ? ' — ' + by : ''}`);
+    } else {
+      add(f.completedAt || f.scheduledAt, 'follow-up', `Follow-up: ${f.type}`, `${f.outcome || f.notes || ''}${by ? ' — ' + by : ''}`);
+    }
+  });
+
+  (lead.communicationLogs || []).forEach((c) => add(c.happenedAt, 'communication', `${c.type || 'Note'}${c.title ? ': ' + c.title : ''}`, c.content));
+
+  timeline.sort((a, b) => new Date(a.date) - new Date(b.date));
+
+  return {
+    lead, timeline, invoices, chatSummary: chatSummary || null,
+    products: lead.productLinks || [],
+    formulas: lead.customFormulas || [],
+    qa: queries,
+  };
+}
+
+// GET /api/crm/leads/:id/journey — JSON preview of the end-to-end client summary
+exports.getLeadJourney = asyncHandler(async (req, res) => {
+  const found = await buildLeadJourney(req.params.id, req.user.organizationId);
+  if (!found) return sendError(res, 'Lead not found.', 404);
+  sendSuccess(res, found);
+});
+
+// GET /api/crm/leads/:id/journey/pdf — same data, rendered as a downloadable PDF
+exports.downloadLeadJourneyPdf = asyncHandler(async (req, res) => {
+  const found = await buildLeadJourney(req.params.id, req.user.organizationId);
+  if (!found) return sendError(res, 'Lead not found.', 404);
+  const buffer = await generateClientJourneyPDF(found);
+  const safeName = (found.lead.name || 'client').replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+  res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="client-summary-${safeName}.pdf"` });
+  res.send(buffer);
 });
 

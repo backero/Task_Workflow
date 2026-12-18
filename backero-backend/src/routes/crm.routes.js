@@ -136,6 +136,8 @@ router.post('/leads/:id/samples/:sampleId/link-production', ctrl.linkSampleProdu
 router.get('/production-orders/unlinked', authorizeManagerOrAbove, ctrl.getUnlinkedProductionOrders);
 router.post('/leads/:id/dispatch', commLogUpload.single('file'), ctrl.dispatchLead);
 router.post('/leads/:id/send-update', authorizeManagerOrAbove, ctrl.sendClientUpdate);
+router.get('/leads/:id/journey', ctrl.getLeadJourney);
+router.get('/leads/:id/journey/pdf', ctrl.downloadLeadJourneyPdf);
 router.delete('/leads/:id', ctrl.deleteLead);
 
 // ── Technical Queries ─────────────────────────────────────────────────────────
