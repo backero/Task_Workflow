@@ -30,8 +30,7 @@ const leadSchema = new mongoose.Schema({
   phone2: { type: String },
   whatsapp: { type: String },
   // Normalised last-ten-digit versions of phone, phone2 and WhatsApp. This is
-  // maintained automatically and gives MongoDB a tenant-scoped uniqueness
-  // guarantee even when a lead is created by an automated import.
+  // maintained automatically so every intake channel compares the same value.
   contactKeys: [{ type: String }],
   company: { type: String },
   designation: { type: String },
@@ -342,7 +341,6 @@ leadSchema.pre('validate', function normalizeContactKeys(next) {
 
 leadSchema.index({ organizationId: 1, status: 1, assignedTo: 1 });
 leadSchema.index({ organizationId: 1, phone: 1 });
-leadSchema.index({ organizationId: 1, contactKeys: 1 }, { unique: true, sparse: true });
 leadSchema.index({ organizationId: 1, source: 1 });
 leadSchema.index({ organizationId: 1, nextFollowUpAt: 1 });
 
