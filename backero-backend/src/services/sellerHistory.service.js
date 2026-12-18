@@ -30,8 +30,20 @@ function compactMetrics(data) {
   return metrics;
 }
 
+function resolvedCaptureTime(data, syncedAt) {
+  const mirrorSyncedAt = new Date(syncedAt || Date.now());
+  const scrapedAt = new Date(data?.lastScrapedAt || 0);
+  // A connector clock/timezone issue must never create tomorrow's business
+  // date in history. Prefer the mirror receipt time when a source timestamp is
+  // invalid or more than five minutes ahead of the server clock.
+  if (Number.isNaN(scrapedAt.getTime()) || scrapedAt.getTime() > Date.now() + 5 * 60 * 1000) {
+    return Number.isNaN(mirrorSyncedAt.getTime()) ? new Date() : mirrorSyncedAt;
+  }
+  return scrapedAt;
+}
+
 async function archiveMirror(platform, organizationId, data, syncedAt) {
-  const capturedAt = new Date(data?.lastScrapedAt || syncedAt || Date.now());
+  const capturedAt = resolvedCaptureTime(data, syncedAt);
   if (Number.isNaN(capturedAt.getTime()) || data?.status === 'needs_you' || data?.status?.state === 'needs_you') return false;
   const metrics = compactMetrics(data);
   if (!Object.keys(metrics).length) return false;
@@ -57,4 +69,4 @@ async function archiveAllSellerMirrors() {
   return results;
 }
 
-module.exports = { archiveAllSellerMirrors };
+module.exports = { archiveAllSellerMirrors, archiveMirror, resolvedCaptureTime };
