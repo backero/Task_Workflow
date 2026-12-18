@@ -3,6 +3,7 @@ const Organization = require('../models/Organization');
 const { LEAD_STATUS, LEAD_SOURCES } = require('../utils/constants');
 const logger = require('../utils/logger');
 const { handleAdminOperationsMessage } = require('./whatsappOperationsAgent.service');
+const { sendWelcomeAfterOptIn } = require('./clientNurture.service');
 
 // WhatsApp Cloud API sends non-text message types (image, audio, document, ...)
 // without a `text.body` — turn those into a readable placeholder instead of dropping them.
@@ -79,7 +80,18 @@ async function processInboundMessage({ message, senderName }) {
     logEntry.title = 'Inbound WhatsApp message';
     lead.communicationLogs.push(logEntry);
     lead.lastContactedAt = happenedAt;
+    // An inbound message is an explicit, auditable contact action. It opens
+    // the customer-service conversation and permits this lead's helpful
+    // opt-in nurture updates; STOP is handled separately before any future send.
+    const saidStop = /^\s*(stop|unsubscribe|opt out|optout)\b/i.test(text);
+    lead.clientNurture = {
+      ...(lead.clientNurture?.toObject?.() || lead.clientNurture || {}),
+      whatsappOptedIn: !saidStop,
+      whatsappOptedInAt: saidStop ? lead.clientNurture?.whatsappOptedInAt : happenedAt,
+      optedOutAt: saidStop ? happenedAt : undefined,
+    };
     await lead.save();
+    if (!saidStop) sendWelcomeAfterOptIn(lead).catch((error) => logger.warn(`[Client nurture] Welcome failed: ${error.message}`));
     logger.info(`[WhatsApp Webhook] Logged inbound message on lead "${lead.name}" (${cleanPhone})`);
     return;
   }
@@ -94,8 +106,11 @@ async function processInboundMessage({ message, senderName }) {
     status: LEAD_STATUS.NEW,
     lastContactedAt: happenedAt,
     communicationLogs: [logEntry],
+    clientNurture: { whatsappOptedIn: true, whatsappOptedInAt: happenedAt },
     stageHistory: [{ stage: LEAD_STATUS.NEW, enteredAt: happenedAt }],
   });
+
+  sendWelcomeAfterOptIn(created).catch((error) => logger.warn(`[Client nurture] Welcome failed: ${error.message}`));
 
   logger.info(`[WhatsApp Webhook] Auto-created lead "${created.name}" (${cleanPhone}) from inbound message`);
 }

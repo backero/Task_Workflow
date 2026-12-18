@@ -37,6 +37,7 @@ async function notifyDepartmentMembers(organizationId, departmentName, excludeUs
 const { generateDailyReportPDF } = require('./reportPdf.service');
 const { autoSyncAllOrgs } = require('./googleSheets.service');
 const { syncAllEmailLeadInboxes } = require('./emailLeadSync.service');
+const { runClientNurture } = require('./clientNurture.service');
 const { TASK_STATUS, LEAD_STATUS, ROLES, ROLE_HIERARCHY, SOCKET_EVENTS, DEPARTMENTS } = require('../utils/constants');
 const logger = require('../utils/logger');
 
@@ -125,6 +126,12 @@ const startAutomationEngine = (socketIo) => {
   // follow-up timely without consuming Gmail API quota aggressively.
   cron.schedule('*/5 * * * *', () => {
     syncAllEmailLeadInboxes(io).catch(logger.error);
+  });
+
+  // Review opted-in client conversations twice daily. The nurture service
+  // enforces one message/day unless a genuine milestone is raised elsewhere.
+  cron.schedule('30 4,10 * * *', () => {
+    runClientNurture().catch(logger.error);
   });
 
   // Every day at 8 AM IST: check overdue/due-soon invoices, alert Accounts & Finance

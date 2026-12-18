@@ -87,6 +87,18 @@ const leadSchema = new mongoose.Schema({
   lastUpdateText: { type: String },
   lastUpdateAt: { type: Date },
 
+  // Client communication guardrails. WhatsApp nurturing is opt-in only and
+  // records its own cadence so automated messages remain helpful, not noisy.
+  clientNurture: {
+    whatsappOptedIn: { type: Boolean, default: false },
+    whatsappOptedInAt: { type: Date },
+    optedOutAt: { type: Date },
+    lastMessageAt: { type: Date },
+    lastMessageDay: { type: String }, // Asia/Kolkata YYYY-MM-DD
+    lastActivityAtMessage: { type: Date },
+    welcomeSentAt: { type: Date },
+  },
+
   // Lead time (dispatch deadline)
   leadTime: { type: Number },        // days to dispatch from inProgressAt
   inProgressAt: { type: Date },      // when status moved to In Progress
