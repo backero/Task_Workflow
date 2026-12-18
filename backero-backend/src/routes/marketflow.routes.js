@@ -22,6 +22,7 @@ const os = require('os');
 const { authenticate } = require('../middleware/auth.middleware');
 const marketflow = require('../services/marketflow.service');
 const marketflowHistory = require('../services/marketflowHistory.service');
+const { resolvedCaptureTime } = require('../services/sellerHistory.service');
 const { normalizeScraperSnapshot, captureTrendPointIfNeeded } = require('../services/marketflowNormalize.service');
 const MarketflowSnapshot = require('../models/MarketflowSnapshot');
 const MarketflowTrendPoint = require('../models/MarketflowTrendPoint');
@@ -630,7 +631,10 @@ function compactSellerMetrics(data) {
 }
 
 async function archiveSellerMirror(platform, organizationId, data, syncedAt) {
-  const capturedAt = new Date(data?.lastScrapedAt || syncedAt || Date.now());
+  // Use the same future-timestamp guard as the scheduled archive. This route
+  // is also called whenever someone opens a seller page, so it must not be a
+  // second path capable of creating a false future business date.
+  const capturedAt = resolvedCaptureTime(data, syncedAt);
   if (Number.isNaN(capturedAt.getTime())) return;
   const metrics = compactSellerMetrics(data);
   if (!Object.keys(metrics).length) return;
