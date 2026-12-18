@@ -31,13 +31,17 @@ function compactMetrics(data) {
 }
 
 function resolvedCaptureTime(data, syncedAt) {
-  const mirrorSyncedAt = new Date(syncedAt || Date.now());
+  const now = new Date();
+  const candidateMirrorTime = new Date(syncedAt || now);
+  const mirrorSyncedAt = Number.isNaN(candidateMirrorTime.getTime()) || candidateMirrorTime.getTime() > now.getTime() + 5 * 60 * 1000
+    ? now
+    : candidateMirrorTime;
   const scrapedAt = new Date(data?.lastScrapedAt || 0);
   // A connector clock/timezone issue must never create tomorrow's business
   // date in history. Prefer the mirror receipt time when a source timestamp is
   // invalid or more than five minutes ahead of the server clock.
-  if (Number.isNaN(scrapedAt.getTime()) || scrapedAt.getTime() > Date.now() + 5 * 60 * 1000) {
-    return Number.isNaN(mirrorSyncedAt.getTime()) ? new Date() : mirrorSyncedAt;
+  if (Number.isNaN(scrapedAt.getTime()) || scrapedAt.getTime() > now.getTime() + 5 * 60 * 1000) {
+    return mirrorSyncedAt;
   }
   return scrapedAt;
 }
