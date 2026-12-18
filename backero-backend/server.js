@@ -76,6 +76,7 @@ const clientJourneyRoutes     = require('./src/routes/clientJourney.routes');
 const whatsappMessagesRoutes  = require('./src/routes/whatsappMessages.routes');
 const leadsRoutes             = require('./src/routes/leads.routes');
 const callIntelligenceRoutes  = require('./src/routes/callIntelligence.routes');
+const emailLeadSyncRoutes     = require('./src/routes/emailLeadSync.routes');
 
 const app = express();
 const server = http.createServer(app);
@@ -225,6 +226,7 @@ app.use('/api/', (req, res, next) => {
 // Public routes (no auth required)
 app.use('/api/public', publicRoutes);
 app.use('/api/call-intelligence', callIntelligenceRoutes);
+app.use('/api/email-leads', emailLeadSyncRoutes);
 
 // API Routes
 app.use('/api/auth', authRoutes);

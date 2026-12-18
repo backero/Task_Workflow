@@ -87,6 +87,7 @@ const LEAD_SOURCES = {
   WHATSAPP: 'WhatsApp Chatbot',
   GOOGLE_SHEETS: 'Google Sheets',
   META_ADS: 'Meta Ads',
+  EMAIL: 'Email',
   MANUAL: 'Manual Entry',
   IMPORT: 'Import',
   REFERRAL: 'Referral',

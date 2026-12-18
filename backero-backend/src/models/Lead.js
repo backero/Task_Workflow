@@ -304,6 +304,8 @@ const leadSchema = new mongoose.Schema({
     addedBy:           { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     // Set only for auto-logged inbound WhatsApp messages — dedupes webhook retries
     whatsappMessageId: { type: String, index: true, sparse: true },
+    // Gmail message ID makes email polling idempotent across restarts/retries.
+    gmailMessageId: { type: String, index: true, sparse: true },
     callRecordId: { type: mongoose.Schema.Types.ObjectId, ref: 'CallRecord', index: true, sparse: true },
     createdAt:         { type: Date, default: Date.now },
   }],

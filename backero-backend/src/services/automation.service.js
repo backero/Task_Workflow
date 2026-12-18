@@ -36,6 +36,7 @@ async function notifyDepartmentMembers(organizationId, departmentName, excludeUs
 }
 const { generateDailyReportPDF } = require('./reportPdf.service');
 const { autoSyncAllOrgs } = require('./googleSheets.service');
+const { syncAllEmailLeadInboxes } = require('./emailLeadSync.service');
 const { TASK_STATUS, LEAD_STATUS, ROLES, ROLE_HIERARCHY, SOCKET_EVENTS, DEPARTMENTS } = require('../utils/constants');
 const logger = require('../utils/logger');
 
@@ -117,6 +118,13 @@ const startAutomationEngine = (socketIo) => {
   // Every 5 minutes: sync Google Sheets leads for all connected orgs
   cron.schedule('*/5 * * * *', () => {
     autoSyncAllOrgs().catch(logger.error);
+  });
+
+  // Gmail has no password-based access here: each connected company inbox is
+  // polled with its revocable read-only OAuth token. Five minutes keeps CRM
+  // follow-up timely without consuming Gmail API quota aggressively.
+  cron.schedule('*/5 * * * *', () => {
+    syncAllEmailLeadInboxes(io).catch(logger.error);
   });
 
   // Every day at 8 AM IST: check overdue/due-soon invoices, alert Accounts & Finance

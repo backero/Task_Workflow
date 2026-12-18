@@ -137,7 +137,7 @@ async function deleteFile(fileId) {
   }
 }
 
-function getConnectUrl(state) {
+function getConnectUrl(state, { includeGmail = false } = {}) {
   const client = getOAuthClient();
   return client.generateAuthUrl({
     access_type: 'offline',
@@ -146,6 +146,7 @@ function getConnectUrl(state) {
       'https://www.googleapis.com/auth/drive',
       'https://www.googleapis.com/auth/spreadsheets',
       'https://www.googleapis.com/auth/userinfo.email',
+      ...(includeGmail ? ['https://www.googleapis.com/auth/gmail.readonly'] : []),
     ],
     state,
   });

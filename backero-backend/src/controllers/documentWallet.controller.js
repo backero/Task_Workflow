@@ -78,8 +78,8 @@ const { computeDueDocsForOrg, runDocumentExpiryRemindersForOrg, maybeSeedDocumen
 // Signed, stateless CSRF state for the Drive OAuth handshake — no server-side
 // session needed since Google's redirect back to /drive/callback carries no
 // auth header we could otherwise verify against.
-function makeOAuthState() {
-  const payload = `${Date.now()}`;
+function makeOAuthState(purpose = 'drive', organizationId = '') {
+  const payload = Buffer.from(JSON.stringify({ purpose, organizationId: String(organizationId || ''), issuedAt: Date.now() })).toString('base64url');
   const sig = crypto.createHmac('sha256', process.env.JWT_SECRET).update(payload).digest('hex');
   return `${payload}.${sig}`;
 }
@@ -88,7 +88,12 @@ function verifyOAuthState(state) {
   if (!payload || !sig) return false;
   const expected = crypto.createHmac('sha256', process.env.JWT_SECRET).update(payload).digest('hex');
   if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return false;
-  return Date.now() - Number(payload) < 10 * 60 * 1000; // 10 min
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Date.now() - Number(decoded.issuedAt) < 10 * 60 * 1000 ? decoded : false; // 10 min
+  } catch (_) {
+    return false;
+  }
 }
 
 const toDateOrUndefined = (v) => (v ? new Date(v) : undefined);
@@ -550,7 +555,8 @@ exports.driveConnectUrl = asyncHandler(async (req, res) => {
 exports.driveCallback = asyncHandler(async (req, res) => {
   const frontendUrl = process.env.FRONTEND_URL || 'https://workflow.backero.in';
   const { code, state } = req.query;
-  if (!code || !verifyOAuthState(state)) {
+  const stateData = verifyOAuthState(state);
+  if (!code || !stateData) {
     return res.redirect(`${frontendUrl}/documents?driveError=${encodeURIComponent('Invalid or expired connect link — try again')}`);
   }
   try {
@@ -561,6 +567,16 @@ exports.driveCallback = asyncHandler(async (req, res) => {
       { upsert: true, setDefaultsOnInsert: true },
     );
     drive.invalidateCache();
+    if (stateData.purpose === 'email-leads' && stateData.organizationId) {
+      await Organization.findByIdAndUpdate(stateData.organizationId, {
+        $set: {
+          'emailLeadSync.enabled': true,
+          'emailLeadSync.inbox': email,
+          'emailLeadSync.lastError': null,
+        },
+      });
+      return res.redirect(`${frontendUrl}/crm/call-intelligence?emailLeadsConnected=${encodeURIComponent(email)}`);
+    }
     res.redirect(`${frontendUrl}/documents?driveConnected=${encodeURIComponent(email)}`);
   } catch (err) {
     res.redirect(`${frontendUrl}/documents?driveError=${encodeURIComponent(err.message)}`);

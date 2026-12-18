@@ -53,6 +53,16 @@ const organizationSchema = new mongoose.Schema({
     lastSyncedAt: { type: Date },
     lastSyncResult: { type: mongoose.Schema.Types.Mixed },
   },
+  // The company inbox is connected once by an admin. The refresh token itself
+  // lives in GoogleDriveAuth (encrypted/select:false); this only stores safe
+  // operational state for automated CRM lead ingestion.
+  emailLeadSync: {
+    enabled: { type: Boolean, default: false },
+    inbox: { type: String, lowercase: true, trim: true },
+    lastSyncedAt: { type: Date },
+    lastSyncResult: { type: mongoose.Schema.Types.Mixed },
+    lastError: { type: String },
+  },
   signatureUrl: { type: String },
   bankDetails: {
     bankName: { type: String },
