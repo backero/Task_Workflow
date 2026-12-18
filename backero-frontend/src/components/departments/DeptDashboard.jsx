@@ -263,7 +263,7 @@ export default function DeptDashboard({ dept, color, description, icon: Icon, qu
         <Col span={8}>
           <Card>
             <Title level={5} style={{ marginBottom: 16 }}>Performance</Title>
-            <Space direction="vertical" size={20} style={{ width: '100%' }}>
+            <Space orientation="vertical" size={20} style={{ width: '100%' }}>
               {[
                 { label: 'Completion Rate', sub: `${stats.completed} of ${stats.total} done`, pct: stats.completionRate, color: '#22c55e' },
                 { label: 'On-Time Delivery', sub: 'Tasks done before due date', pct: stats.onTimeRate, color },
@@ -287,7 +287,7 @@ export default function DeptDashboard({ dept, color, description, icon: Icon, qu
           <Card>
             <Title level={5} style={{ marginBottom: 16 }}>Status Breakdown</Title>
             {statusDist.length === 0 ? <Empty description="No tasks yet" image={Empty.PRESENTED_IMAGE_SIMPLE} /> : (
-              <Space direction="vertical" style={{ width: '100%' }} size={12}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={12}>
                 {statusDist.map((s) => (
                   <div key={s.name}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
@@ -342,7 +342,7 @@ export default function DeptDashboard({ dept, color, description, icon: Icon, qu
             {overdueTasks.length === 0 ? (
               <Empty image={<CheckCircle2 size={32} color="#22c55e" style={{ margin: '0 auto' }} />} description="All clear! No overdue tasks" />
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                 {overdueTasks.map((t) => {
                   const daysLate = Math.floor((Date.now() - new Date(t.dueDate)) / 86400000);
                   return (
@@ -372,7 +372,7 @@ export default function DeptDashboard({ dept, color, description, icon: Icon, qu
             {recentDone.length === 0 ? (
               <Empty image={<Clock size={32} color="#d1d5db" style={{ margin: '0 auto' }} />} description="No completed tasks yet" />
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                 {recentDone.map((t) => (
                   <Card key={t._id} size="small" hoverable style={{ background: '#f6ffed', borderColor: '#b7eb8f' }} onClick={() => navigate(`/workflow/${t._id}`)}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>

@@ -69,7 +69,7 @@ function CapturedTable({ title, rows = [], columns, coverage, searchFields, desc
       {coverage?.period && <Paragraph type="secondary">Report period: {typeof coverage.period === 'string' ? coverage.period : JSON.stringify(coverage.period)}</Paragraph>}
       {coverage?.status && coverage.status !== 'ok' && coverage.status !== 'complete' && <Alert
         type="warning" showIcon style={{ marginBottom: 16 }}
-        message={coverage.status === 'unavailable' ? 'Detailed records are not available' : 'These records have limited coverage'}
+        title={coverage.status === 'unavailable' ? 'Detailed records are not available' : 'These records have limited coverage'}
         description={coverage.detail || 'Only the records captured from the selected Seller Hub view are shown. This is not a complete account history.'}
       />}
       <Table
@@ -114,7 +114,7 @@ const campaignColumns = [
 const dropColumns = [textColumn('SKU', 'sku', 190), textColumn('Product', 'name', 300), numericColumn('Impressions lost', 'impressions_drop'), numericColumn('Units lost', 'units_lost')];
 
 function HistoryView({ historyData, loading, error, days, onDaysChange }) {
-  if (error) return <Alert type="error" message="History unavailable" description={error} style={{ marginBottom: 20 }} />;
+  if (error) return <Alert type="error" title="History unavailable" description={error} style={{ marginBottom: 20 }} />;
   if (loading) return <Card><Skeleton active paragraph={{ rows: 4 }} /></Card>;
   if (!historyData?.length) return <Empty description="No historical data available yet. Data is captured once per day." />;
 
@@ -296,7 +296,7 @@ export default function FlipkartSellerHub() {
       <CapturedTable title="Captured return details" rows={data.returnDetails} columns={returnColumns} coverage={coverage.returnDetails} searchFields={['return_id', 'order_id', 'sku', 'title', 'status', 'reason']} rowKey={(row, index) => `${row.return_id || row.order_id}-${index}`} description="Read-only return records from Seller Hub. Check the capture coverage for the selected status and report period." />
     </> },
     { key: 'ads', label: 'Ads', children: <>
-      <Alert type="info" showIcon message="Ads metrics are separate from organic traffic" description="CTR and CVR below are attributed to advertising and use the report period shown in Seller Hub." style={{ marginBottom: 20 }} />
+      <Alert type="info" showIcon title="Ads metrics are separate from organic traffic" description="CTR and CVR below are attributed to advertising and use the report period shown in Seller Hub." style={{ marginBottom: 20 }} />
       <MetricSection title="Advertising performance" area={metrics.ads} />
       <CapturedTable title="Ad campaigns" rows={data.campaigns} columns={campaignColumns} coverage={coverage.campaigns} searchFields={['name', 'campaign_id', 'status']} rowKey={(row, index) => `${row.campaign_id}-${index}`} />
     </> },
@@ -319,7 +319,7 @@ export default function FlipkartSellerHub() {
         <Space><Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Refresh saved data</Button><Button loading={forceSyncLoading} onClick={forceSync}>Force Sync & Re-login</Button></Space>
       </div>
 
-      {error && <Alert type="error" showIcon message="Unable to load Flipkart data" description={error} action={<Button size="small" onClick={fetchData}>Retry</Button>} style={{ marginBottom: 20 }} />}
+      {error && <Alert type="error" showIcon title="Unable to load Flipkart data" description={error} action={<Button size="small" onClick={fetchData}>Retry</Button>} style={{ marginBottom: 20 }} />}
       {loading && !data && <Card><Skeleton active paragraph={{ rows: 8 }} /></Card>}
       {data && <>
         <Card size="small" style={{ marginBottom: 20, background: '#f5f7ef' }}>
@@ -330,8 +330,8 @@ export default function FlipkartSellerHub() {
           </Space>
           <Paragraph type="secondary" style={{ fontSize: 12, margin: '8px 0 0' }}>This page checks saved data every minute. Refresh reloads the latest saved capture; it does not start a new seller scrape. Each section shows its own capture time.</Paragraph>
         </Card>
-        {syncError && <Alert type="warning" showIcon message={syncError.kind === 'session' ? 'Seller login needs attention' : 'Some seller data could not be refreshed'} description={`${syncError.error || 'Check the Seller Hub connection.'}${syncError.at ? ` Reported ${dateText(syncError.at)}.` : ''} Previously captured data may still be shown below.`} style={{ marginBottom: 20 }} />}
-        {!hasCapture && <Alert type="info" showIcon message="Waiting for the first Seller Hub capture" description="No capture time is available yet. Missing values are shown as unavailable rather than zero." style={{ marginBottom: 20 }} />}
+        {syncError && <Alert type="warning" showIcon title={syncError.kind === 'session' ? 'Seller login needs attention' : 'Some seller data could not be refreshed'} description={`${syncError.error || 'Check the Seller Hub connection.'}${syncError.at ? ` Reported ${dateText(syncError.at)}.` : ''} Previously captured data may still be shown below.`} style={{ marginBottom: 20 }} />}
+        {!hasCapture && <Alert type="info" showIcon title="Waiting for the first Seller Hub capture" description="No capture time is available yet. Missing values are shown as unavailable rather than zero." style={{ marginBottom: 20 }} />}
         <Tabs items={tabItems} activeKey={activeTab} onChange={setActiveTab} destroyOnHidden={false} />
         {data.limitations?.length > 0 && <Card size="small" style={{ marginTop: 24 }}>
           <Text strong>Capture coverage</Text>

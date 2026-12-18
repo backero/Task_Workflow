@@ -75,15 +75,8 @@ export default function EditKycModal({ lead, onClose, readOnly = false }) {
     queryKey: ['users', 'org', 'all'],
     queryFn: () => api.get('/users', { params: { limit: 200 } }).then((r) => r.data.data || []),
   });
-  // A brand-new lead (still New Lead/Follow-up, or being created here) can only go to the two
-  // intake reps who do first contact; once it's moved on, the handoff is Production-dept only.
-  const isNewIntake = isCreate || !lead?.status || ['New Lead', 'Follow-up'].includes(lead.status);
-  // startsWith, not includes — avoids false-positives on names that merely contain the hint
-  // (e.g. "Krisnaveni" contains "naven" but isn't Naventhra).
-  const INTAKE_NAME_HINTS = ['naven', 'vignesh'];
-  const assignableUsers = isNewIntake
-    ? (orgUsers || []).filter((u) => INTAKE_NAME_HINTS.some((h) => (u.firstName || '').toLowerCase().startsWith(h)))
-    : (orgUsers || []).filter((u) => u.department === 'Production');
+  // All client assignments go to Production department members only.
+  const assignableUsers = (orgUsers || []).filter((u) => u.department === 'Production');
 
   const originalAssignedTo = lead?.assignedTo?._id || lead?.assignedTo || '';
 
@@ -232,7 +225,7 @@ export default function EditKycModal({ lead, onClose, readOnly = false }) {
     <Drawer
       open
       onClose={onClose}
-      width={640}
+      size={640}
       title={<>{isCreate ? 'New Lead' : (lead.customerId || lead.name)}{readOnly && ' (View Only)'}</>}
       footer={
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
@@ -263,14 +256,14 @@ export default function EditKycModal({ lead, onClose, readOnly = false }) {
       {readOnly && (
         <Alert
           type="info" showIcon icon={<Eye size={16} />} style={{ marginBottom: 14 }}
-          message="CRM Pipeline is view-only. To edit details, log a follow-up, or raise a query, open this lead from Product Development."
+          title="CRM Pipeline is view-only. To edit details, log a follow-up, or raise a query, open this lead from Product Development."
         />
       )}
 
       <fieldset disabled={readOnly} style={{ border: 'none', padding: 0, margin: 0 }}>
         <Alert
           type="warning" showIcon icon={<IdCard size={16} />} style={{ marginBottom: 14 }}
-          message={isCreate ? (
+          title={isCreate ? (
             <>Customer ID is <strong>auto-assigned</strong> on save — never typed by hand. It is the golden thread across Q&amp;A, samples, formulas &amp; handoffs.</>
           ) : (
             <>Updating <strong>{lead.customerId || lead.name}</strong> — pre-filled from the existing record; the Customer ID stays unchanged. KYC completion: <strong>{kycCompletion({ ...lead, ...form, productInterest: piText.split(',').map((s) => s.trim()).filter(Boolean) })}%</strong>.</>
@@ -289,7 +282,7 @@ export default function EditKycModal({ lead, onClose, readOnly = false }) {
           </button>
           {autofillOpen && (
             <div style={{ padding: '0 14px 14px' }}>
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                 <Input.TextArea value={kycPaste} onChange={(e) => setKycPaste(e.target.value)} rows={3} placeholder="Paste the WhatsApp chat, website enquiry or ad-lead email here..." />
                 <Button size="small" icon={<Zap size={12} />} onClick={extractFromPaste}>Extract</Button>
               </Space>
@@ -309,7 +302,7 @@ export default function EditKycModal({ lead, onClose, readOnly = false }) {
           </button>
           {voiceOpen && (
             <div style={{ padding: '0 14px 14px' }}>
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                 <Space wrap>
                   <input
                     ref={fileInputRef}
@@ -363,9 +356,7 @@ export default function EditKycModal({ lead, onClose, readOnly = false }) {
               <Select style={{ width: '100%' }} allowClear value={form.assignedTo || undefined} onChange={setSel('assignedTo')} placeholder="Unassigned"
                 options={assignableUsers.map((u) => ({ label: `${u.firstName} ${u.lastName}`, value: u._id }))} />
               <Text type="secondary" style={{ fontSize: 10, display: 'block', marginTop: 4 }}>
-                {isNewIntake
-                  ? 'New leads can only go to the intake reps — once shifted to Production below, that person becomes the end-to-end owner through to dispatch.'
-                  : "Production-dept only from here — whoever's set becomes this client's end-to-end owner: Q&A, samples, payment, production, dispatch."}
+                Production-dept only — whoever's set becomes this client's end-to-end owner: Q&A, samples, payment, production, dispatch.
               </Text>
             </Field>
           </Col>
@@ -395,7 +386,7 @@ export default function EditKycModal({ lead, onClose, readOnly = false }) {
             </div>
           ) : (
             <>
-              <Space direction="vertical" style={{ width: '100%', marginTop: 12, marginBottom: 12 }}>
+              <Space orientation="vertical" style={{ width: '100%', marginTop: 12, marginBottom: 12 }}>
                 {(queries || []).length === 0 && (
                   <div style={{ textAlign: 'center', padding: '24px 0', width: '100%' }}>
                     <Text strong style={{ fontSize: 13 }}>No queries logged yet</Text>
@@ -438,7 +429,7 @@ export default function EditKycModal({ lead, onClose, readOnly = false }) {
               </Space>
 
               <div style={{ border: '1px dashed #e5e7eb', borderRadius: 10, padding: 12 }}>
-                <Space direction="vertical" style={{ width: '100%' }} size={8}>
+                <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                   <Input.TextArea value={newQueryDesc} onChange={(e) => setNewQueryDesc(e.target.value)} rows={2} placeholder="Describe the question…" />
                   <Button
                     size="small"

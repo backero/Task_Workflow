@@ -232,7 +232,7 @@ export default function ProductionSnapshot({ department }) {
   });
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={16}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={16}>
       <ProductionStatBoxes department={department} />
 
       <Card

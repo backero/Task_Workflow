@@ -168,7 +168,7 @@ function MarketplaceActionCenter() {
         <Button icon={<ReloadOutlined />} onClick={refresh} loading={loading}>Refresh signals</Button>
       </Space>
     </section>
-    {failed > 0 && <Alert showIcon type="warning" style={{ marginBottom: 18 }} message="Partial marketplace coverage" description="Some platform reports could not be refreshed. Other connected platform signals remain visible; no missing value is shown as zero." />}
+    {failed > 0 && <Alert showIcon type="warning" style={{ marginBottom: 18 }} title="Partial marketplace coverage" description="Some platform reports could not be refreshed. Other connected platform signals remain visible; no missing value is shown as zero." />}
     <section aria-label="Risk ribbon" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: 1, background: '#d0d5dd', marginBottom: 20 }}>
       <MetricBlock label="Dispatch attention" value={risk.dispatch.value} sub={risk.dispatch.source} accent="#f79009" />
       <MetricBlock label="Stock risk" value={risk.stock.value} sub={risk.stock.source} accent="#d92d20" />

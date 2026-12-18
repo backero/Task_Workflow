@@ -128,7 +128,7 @@ export default function MyAttendance() {
       <div style={{ marginTop: 16, marginBottom: 16 }}><ProfileCard /></div>
       <div style={{ marginBottom: 16 }}><HolidaysCard /></div>
 
-      {exceptionDays > 0 && <Alert style={{ marginBottom: 16 }} type="warning" showIcon message={`${exceptionDays} punch exception${exceptionDays > 1 ? 's' : ''} need attention`} description="Select an affected day below and submit a correction request. Approved changes are reflected in payroll." />}
+      {exceptionDays > 0 && <Alert style={{ marginBottom: 16 }} type="warning" showIcon title={`${exceptionDays} punch exception${exceptionDays > 1 ? 's' : ''} need attention`} description="Select an affected day below and submit a correction request. Approved changes are reflected in payroll." />}
 
       {isError ? (
         <Card><Empty description="No employee profile is linked to your account yet — contact HR." /></Card>

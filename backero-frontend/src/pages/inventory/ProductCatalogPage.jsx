@@ -641,7 +641,7 @@ export default function ProductCatalogPage() {
       <Drawer
         open={showForm}
         onClose={closeForm}
-        width={640}
+        size={640}
         closeIcon={<X size={18} />}
         title={editingProduct ? <><Pencil size={14} className="inline -mt-0.5 mr-1" />Edit — {editingProduct.name}</> : <><Plus size={14} className="inline -mt-0.5 mr-1" />Add New Product</>}
         footer={

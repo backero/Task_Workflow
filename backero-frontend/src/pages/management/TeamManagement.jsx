@@ -54,7 +54,7 @@ function UserDrawer({ open, onClose, editUser }) {
 
   return (
     <Drawer
-      open={open} onClose={onClose} width={440}
+      open={open} onClose={onClose} size={440}
       title={isEdit ? 'Edit Member' : 'Add New Member'}
       footer={
         <Space style={{ width: '100%' }}>
@@ -64,7 +64,7 @@ function UserDrawer({ open, onClose, editUser }) {
       }
     >
       <form id="user-form" onSubmit={handleSubmit(mutation.mutate)}>
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           <Row gutter={12}>
             <Col span={12}>
               <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>First Name *</Text>

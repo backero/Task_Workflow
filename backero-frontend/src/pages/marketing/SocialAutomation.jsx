@@ -108,7 +108,7 @@ function OverviewTab() {
   const costPct = data.cost_budget_total ? Math.round((data.cost_spent_this_month / data.cost_budget_total) * 100) : 0;
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={16}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={16}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 }}>
         <Card size="small"><Statistic title="Pending review" value={data.pending_review} /></Card>
         <Card size="small"><Statistic title="Approved & queued" value={data.approved_queued} /></Card>
@@ -132,7 +132,7 @@ function OverviewTab() {
 
 function CreateTab() {
   return (
-    <Space direction="vertical" style={{ width: '100%', maxWidth: 560 }} size={16}>
+    <Space orientation="vertical" style={{ width: '100%', maxWidth: 560 }} size={16}>
       <GenerateSection />
       <VideoIngestSection />
       <ManualPostSection />
@@ -160,7 +160,7 @@ function GenerateSection() {
 
   return (
     <Card title="Generate with AI">
-      <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={12}>
         <div>
           <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>Content pillar</Text>
           <Select style={{ width: '100%' }} value={pillar} onChange={setPillar} options={PILLARS.map((p) => ({ label: p, value: p }))} />
@@ -201,7 +201,7 @@ function VideoIngestSection() {
 
   return (
     <Card title="Auto-analyze a raw video">
-      <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={12}>
         <Text type="secondary" style={{ fontSize: 13 }}>
           Upload a raw video and the pipeline transcribes it, writes the caption/hashtags from what's said,
           auto-edits it (trim, 9:16 crop, captions, music), picks fitting platforms, and schedules it. Lands in
@@ -278,7 +278,7 @@ function ManualPostSection() {
 
   return (
     <Card title="Create & schedule a post manually">
-      <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={12}>
         <div>
           <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>Media (image or video)</Text>
           <Upload beforeUpload={(f) => { setFile(f); return false; }} onRemove={() => setFile(null)} fileList={file ? [file] : []} accept="image/*,video/*" maxCount={1}>
@@ -397,7 +397,7 @@ function PostDetailModal({ postId, onClose }) {
   return (
     <Modal open={postId != null} onCancel={onClose} footer={null} title={postId != null ? `Post #${postId}` : ''} width={600}>
       {isLoading || !data ? <Loading /> : (
-        <Space direction="vertical" style={{ width: '100%' }} size={12}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={12}>
           <Space size={6} wrap>
             <Tag>{data.pillar}</Tag>
             <Tag color={POST_STATE_COLOR[data.state] || 'default'}>{data.state}</Tag>
@@ -416,7 +416,7 @@ function PostDetailModal({ postId, onClose }) {
           )}
           <div>
             <Text strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>Publications</Text>
-            <Space direction="vertical" style={{ width: '100%' }} size={6}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={6}>
               {(data.publications || []).map((p) => (
                 <div key={p.platform} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13 }}>
                   <Space size={6}>
@@ -527,7 +527,7 @@ function EngagementTab() {
       </Space>
 
       {isLoading ? <Loading /> : !data?.length ? <Empty>{`No ${filter} comments right now.`}</Empty> : (
-        <Space direction="vertical" style={{ width: '100%' }} size={12}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={12}>
           {data.map((c) => (
             <Card key={c.id} size="small">
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
@@ -589,7 +589,7 @@ function AnalyticsTab() {
   ];
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={20}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={20}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 12 }}>
         <Card size="small"><Statistic title="Impressions" value={data.totals.impressions} /></Card>
         <Card size="small"><Statistic title="Reach" value={data.totals.reach} /></Card>
@@ -643,7 +643,7 @@ function AccountsTab() {
   const activityByPlatform = Object.fromEntries((activityData || []).map((a) => [a.platform, a]));
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={12}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={12}>
       {accountsData.map((a) => {
         const act = activityByPlatform[a.platform];
         return (
@@ -710,7 +710,7 @@ function AdsTab() {
   const busy = scanMutation.isPending || draftMutation.isPending || reviewedMutation.isPending || dismissMutation.isPending;
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={16}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={16}>
       <Card size="small">
         <Paragraph style={{ fontSize: 13, marginBottom: 12 }}>
           Organic posts that out-performed this account's own baseline get an LLM-drafted ad brief. This is a
@@ -721,10 +721,10 @@ function AdsTab() {
       </Card>
 
       {isLoading ? <Loading /> : !data?.length ? <Empty>No new suggestions yet. Scan for candidates, or wait for the weekly job.</Empty> : (
-        <Space direction="vertical" style={{ width: '100%' }} size={12}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={12}>
           {data.map((s) => (
             <Card key={s.id} size="small">
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                 <Space size={6}>
                   <Text strong>{s.topic || `Post #${s.post_id}`}</Text>
                   <Tag>{s.platform}</Tag>
@@ -733,7 +733,7 @@ function AdsTab() {
                   Reach: {s.reach.toLocaleString()} · Engagement rate: {(s.engagement_rate * 100).toFixed(1)}% ·
                   Top {Math.round((1 - s.percentile) * 100)}% of this platform's posts
                 </Text>
-                <Space direction="vertical" size={2} style={{ fontSize: 13 }}>
+                <Space orientation="vertical" size={2} style={{ fontSize: 13 }}>
                   <Text style={{ fontSize: 13 }}><Text strong>Objective:</Text> {s.objective}</Text>
                   <Text style={{ fontSize: 13 }}><Text strong>Budget:</Text> {s.budget_band}</Text>
                   <Text style={{ fontSize: 13 }}><Text strong>Targeting angle:</Text> {s.targeting_angle}</Text>
@@ -789,7 +789,7 @@ function FestivalsTab() {
   ];
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={16}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={16}>
       <Card size="small">
         <Paragraph style={{ fontSize: 13, marginBottom: 12 }}>
           Auto-generates a branded image + caption for each upcoming festival, a few days ahead of its date. Lands
@@ -848,7 +848,7 @@ function CompetitorsTab() {
   ];
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={16}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={16}>
       <Text type="secondary" style={{ fontSize: 13 }}>
         Tracking <Text strong>{data.tracked.length}</Text> competitors for {data.brand}. Meta's Ad Library API doesn't
         cover regular commercial ads in India, so this is hand-logged — a quick weekly look at each competitor's public page.
@@ -929,7 +929,7 @@ function SettingsTab() {
   ];
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={24}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={24}>
       <div>
         <Title level={5}>API spend this month</Title>
         {loadingCost ? <Loading /> : (

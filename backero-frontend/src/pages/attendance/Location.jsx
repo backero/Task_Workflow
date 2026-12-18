@@ -98,7 +98,7 @@ export default function Location() {
       </div>
 
       <Drawer
-        open={!!selectedSessionId} onClose={() => setSelectedSessionId(null)} width={420} closeIcon={<X size={18} />}
+        open={!!selectedSessionId} onClose={() => setSelectedSessionId(null)} size={420} closeIcon={<X size={18} />}
         title={selectedLabel ? `Session History — ${selectedLabel}` : 'Session History'}
       >
         {historyLoading ? (

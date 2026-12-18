@@ -187,7 +187,7 @@ export default function RecordUsageForm() {
         <Col span={12}>
           <Card title={<Space size={8}><Upload size={14} color="#f97316" />Record Usage</Space>}>
             <form onSubmit={submit}>
-              <Space direction="vertical" style={{ width: '100%' }} size={16}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={16}>
                 <div>
                   <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Quantity ({material.unit}) *</Text>
                   <Input type="number" min="0.01" step="0.01" max={stock} value={qty} onChange={(e) => setQty(e.target.value)} placeholder={`Max: ${stock} ${material.unit}`} disabled={stock <= 0} />
@@ -218,7 +218,7 @@ export default function RecordUsageForm() {
                 <Space size={8} style={{ marginBottom: 4 }}><Download size={14} color="#10b981" /><Text strong>Return to Stock</Text></Space>
                 <div><Text type="secondary" style={{ fontSize: 12 }}>Ref: {returnTarget.issueNumber} · {returnTarget.purpose}</Text></div>
                 <form onSubmit={submitReturn} style={{ marginTop: 16 }}>
-                  <Space direction="vertical" style={{ width: '100%' }} size={16}>
+                  <Space orientation="vertical" style={{ width: '100%' }} size={16}>
                     <div>
                       <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Return Quantity ({returnTarget.unit}) *</Text>
                       <Input type="number" min="0.01" step="0.01" max={returnTarget.maxReturnable} value={returnQty} onChange={(e) => setReturnQty(e.target.value)} placeholder={`Max: ${returnTarget.maxReturnable}`} autoFocus />

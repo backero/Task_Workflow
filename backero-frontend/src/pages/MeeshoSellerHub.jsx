@@ -89,7 +89,7 @@ const pricingColumns = [
 ];
 
 function HistoryView({ historyData, loading, error, days, onDaysChange }) {
-  if (error) return <Alert type="error" message="History unavailable" description={error} style={{ marginBottom: 20 }} />;
+  if (error) return <Alert type="error" title="History unavailable" description={error} style={{ marginBottom: 20 }} />;
   if (loading) return <Card><Skeleton active paragraph={{ rows: 4 }} /></Card>;
   if (!historyData?.length) return <Empty description="No historical data available yet. Data is captured once per day." />;
 
@@ -244,7 +244,7 @@ export default function MeeshoSellerHub() {
   ];
   const items = data ? [
     { key: 'overview', label: 'Overview', children: <>
-      <Alert type="info" showIcon message="Account totals use the selected seller report period" description="Views are Meesho panel views, not advertising impressions. The saved report period is not necessarily a rolling 7 days. Product-level figures are shown separately under Products." style={{ marginBottom: 20 }} />
+      <Alert type="info" showIcon title="Account totals use the selected seller report period" description="Views are Meesho panel views, not advertising impressions. The saved report period is not necessarily a rolling 7 days. Product-level figures are shown separately under Products." style={{ marginBottom: 20 }} />
       <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>{headline.map((tile) => <Col xs={24} sm={12} xl={8} key={tile.title}>
         <Card size="small" style={{ height: '100%', borderTop: '3px solid #669c2c' }}>
           <Statistic title={tile.title} value={tile.value ?? 'Unavailable'} formatter={() => (tile.formatter || valueText)(tile.value)} valueStyle={{ fontSize: tile.value == null ? 19 : 29, fontWeight: 650 }} />
@@ -271,7 +271,7 @@ export default function MeeshoSellerHub() {
     </> },
     { key: 'ads', label: 'Ads', children: <>
       <MetricSection title="Advertising" area={metrics.ads} description="Advertising figures are kept separate from Business Dashboard views and clicks." />
-      <Alert type="info" showIcon message="Keyword metrics are not available" description="The current capture does not include keyword-level search terms, impressions, clicks or conversions." />
+      <Alert type="info" showIcon title="Keyword metrics are not available" description="The current capture does not include keyword-level search terms, impressions, clicks or conversions." />
     </> },
     { key: 'payments', label: 'Payments & returns', children: <>
       <MetricSection title="Payments" area={metrics.payments} description="Payment amounts are shown in INR." />
@@ -289,7 +289,7 @@ export default function MeeshoSellerHub() {
       </div>
       <Space><Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Refresh saved data</Button><Button loading={forceSyncLoading} onClick={forceSync}>Force Sync & Re-login</Button></Space>
     </div>
-    {error && <Alert type="error" showIcon message="Unable to load Meesho data" description={error} action={<Button size="small" onClick={fetchData}>Retry</Button>} style={{ marginBottom: 20 }} />}
+    {error && <Alert type="error" showIcon title="Unable to load Meesho data" description={error} action={<Button size="small" onClick={fetchData}>Retry</Button>} style={{ marginBottom: 20 }} />}
     {loading && !data && <Card><Skeleton active paragraph={{ rows: 8 }} /></Card>}
     {data && <>
       <Card size="small" style={{ marginBottom: 20, background: '#f5f7ef' }}>
@@ -300,12 +300,12 @@ export default function MeeshoSellerHub() {
         </Space>
         <Paragraph type="secondary" style={{ fontSize: 12, margin: '8px 0 0' }}>This page checks saved data every minute. Refresh reloads the latest saved capture; it does not start a new supplier scrape. Each metric shows its own capture time.</Paragraph>
       </Card>
-      {data.status?.state && data.status.state !== 'ok' && <Alert type={data.status.state === 'syncing' ? 'info' : 'warning'} showIcon message={data.status.state === 'syncing' ? 'Meesho connected — reading fresh data' : data.status.state === 'needs_you' ? 'Sign in to Meesho with mobile OTP' : 'Some supplier data could not be refreshed'} description={<>
+      {data.status?.state && data.status.state !== 'ok' && <Alert type={data.status.state === 'syncing' ? 'info' : 'warning'} showIcon title={data.status.state === 'syncing' ? 'Meesho connected — reading fresh data' : data.status.state === 'needs_you' ? 'Sign in to Meesho with mobile OTP' : 'Some supplier data could not be refreshed'} description={<>
         <Paragraph style={{ marginBottom: data.status.state === 'needs_you' ? 8 : 0 }}>{data.status.detail || 'Check the Supplier Panel connection.'}{data.status.at ? ` Reported ${dateText(data.status.at)}.` : ''} Saved data is still shown below.</Paragraph>
         {data.status.state === 'needs_you' && <Paragraph style={{ marginBottom: 0 }}>Sign in with your mobile number and complete Meesho's OTP verification in the existing Supplier Panel collector browser on the computer running the sync. Meesho requires this verification before new data can sync. Refresh saved data only reloads stored figures; it does not reconnect your seller account.</Paragraph>}
       </>} style={{ marginBottom: 20 }} />}
-      {stale && <Alert type="warning" showIcon message="Saved supplier data is more than 8 hours old" description="These figures may have changed in Meesho. Check the supplier connection; refreshing this page only reloads the saved capture." style={{ marginBottom: 20 }} />}
-      {!lastCapture && <Alert type="info" showIcon message="Waiting for the first supplier capture" description="Missing values are shown as unavailable rather than zero." style={{ marginBottom: 20 }} />}
+      {stale && <Alert type="warning" showIcon title="Saved supplier data is more than 8 hours old" description="These figures may have changed in Meesho. Check the supplier connection; refreshing this page only reloads the saved capture." style={{ marginBottom: 20 }} />}
+      {!lastCapture && <Alert type="info" showIcon title="Waiting for the first supplier capture" description="Missing values are shown as unavailable rather than zero." style={{ marginBottom: 20 }} />}
       <Tabs items={items} activeKey={activeTab} onChange={setActiveTab} destroyOnHidden={false} />
       {data.limitations?.length > 0 && <Card size="small" style={{ marginTop: 24 }}><Text strong>Capture coverage</Text><ul style={{ margin: '8px 0 0', paddingLeft: 20, color: '#57534e', fontSize: 12, lineHeight: 1.9 }}>{data.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></Card>}
     </>}

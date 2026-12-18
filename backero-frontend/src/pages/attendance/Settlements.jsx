@@ -26,7 +26,7 @@ function ArrearsEditor({ lines, onChange }) {
   const total = lines.reduce((sum, l) => sum + (Number(l.amount) || 0), 0);
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={8}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={8}>
       {lines.map((line, idx) => (
         <Row gutter={8} key={idx} align="middle">
           <Col flex="auto">
@@ -90,7 +90,7 @@ function NewSettlementDrawer({ open, onClose, employees }) {
 
   return (
     <Drawer
-      open={open} onClose={onClose} width={480} closeIcon={<X size={18} />} title="New Settlement"
+      open={open} onClose={onClose} size={480} closeIcon={<X size={18} />} title="New Settlement"
       footer={
         <Space style={{ width: '100%' }}>
           <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
@@ -103,7 +103,7 @@ function NewSettlementDrawer({ open, onClose, employees }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <div>
           <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Employee *</Text>
           <Select
@@ -170,7 +170,7 @@ function EditSettlementDrawer({ settlement, onClose }) {
 
   return (
     <Drawer
-      open={!!settlement} onClose={onClose} width={480} closeIcon={<X size={18} />}
+      open={!!settlement} onClose={onClose} size={480} closeIcon={<X size={18} />}
       title={`Edit — ${settlement.employeeId?.fullName || ''}`}
       footer={
         <Space style={{ width: '100%' }}>
@@ -179,7 +179,7 @@ function EditSettlementDrawer({ settlement, onClose }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <div>
           <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Last Working Day</Text>
           <Input type="date" value={lastWorkingDay} onChange={(e) => setLastWorkingDay(e.target.value)} />
@@ -289,7 +289,7 @@ export default function Settlements() {
 
       <Alert
         type="info" showIcon style={{ marginBottom: 16 }}
-        message="Settlement workflow"
+        title="Settlement workflow"
         description="Create a settlement with the employee's last working day — gratuity is calculated automatically. Add any arrears (dues or recoveries), then Finalize once reviewed, and Mark Paid once the amount is actually paid out."
       />
 

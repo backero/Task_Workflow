@@ -324,7 +324,7 @@ function TaskDrawer({ task: initialTask, onClose, onUpdated }) {
     <Drawer
       open
       onClose={onClose}
-      width={480}
+      size={480}
       title={
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 4 }}>

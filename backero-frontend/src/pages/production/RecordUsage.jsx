@@ -204,7 +204,7 @@ export default function RecordUsage() {
       </Card>
 
       <Drawer
-        open={!!returnModal} onClose={() => setReturnModal(null)} width={420}
+        open={!!returnModal} onClose={() => setReturnModal(null)} size={420}
         title={<Space size={8}><Download size={16} color="#10b981" />Return to Stock</Space>}
         footer={
           returnModal && (
@@ -216,7 +216,7 @@ export default function RecordUsage() {
         }
       >
         {returnModal && (
-          <Space direction="vertical" style={{ width: '100%' }} size={16}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={16}>
             <Card size="small" style={{ background: '#fafafa' }}>
               <Text strong style={{ fontSize: 13 }}>{returnModal.materialName}</Text>
               <div><Text type="secondary" style={{ fontSize: 12 }}>{returnModal.issueNumber} · {returnModal.purpose}</Text></div>

@@ -626,7 +626,7 @@ export default function DocumentWalletPage() {
         title={openDoc?.name}
         open={!!openDoc}
         onClose={() => setOpenDocId(null)}
-        width={480}
+        size={480}
         closeIcon={<X size={18} />}
       >
         {openDoc && (
@@ -728,7 +728,7 @@ export default function DocumentWalletPage() {
         title={editingDocId ? 'Edit document details' : 'New document'}
         open={newDocOpen}
         onClose={closeNewDocModal}
-        width={420}
+        size={420}
         closeIcon={<X size={18} />}
         footer={
           <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
@@ -738,7 +738,7 @@ export default function DocumentWalletPage() {
         }
       >
         <form onSubmit={submitNewDoc}>
-          <Space direction="vertical" style={{ width: '100%' }} size={12}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={12}>
             {!editingDocId && (
               <Select
                 style={{ width: '100%' }} defaultValue={0} onChange={(v) => applyTemplate(Number(v))}
@@ -774,7 +774,7 @@ export default function DocumentWalletPage() {
         title="Upload new version"
         open={!!newVersionDocId}
         onClose={() => setNewVersionDocId(null)}
-        width={380}
+        size={380}
         closeIcon={<X size={18} />}
         footer={
           <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
@@ -784,7 +784,7 @@ export default function DocumentWalletPage() {
         }
       >
         <form onSubmit={submitNewVersion}>
-          <Space direction="vertical" style={{ width: '100%' }} size={12}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={12}>
             <Input placeholder={`Version label (defaults to ${nextVersionLabel(newVersionDocId)} if left blank)`} value={newVersionForm.v} onChange={(e) => setNewVersionForm({ ...newVersionForm, v: e.target.value })} />
             <Input type="date" value={newVersionForm.date} onChange={(e) => setNewVersionForm({ ...newVersionForm, date: e.target.value })} />
             <TextArea placeholder="Change note" rows={3} value={newVersionForm.note} onChange={(e) => setNewVersionForm({ ...newVersionForm, note: e.target.value })} />
@@ -804,7 +804,7 @@ export default function DocumentWalletPage() {
         title="Add folder"
         open={addCategoryOpen}
         onClose={() => setAddCategoryOpen(false)}
-        width={340}
+        size={340}
         closeIcon={<X size={18} />}
         footer={
           <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
@@ -903,7 +903,7 @@ export default function DocumentWalletPage() {
         okText="Save"
       >
         {editVersionState && (
-          <Space direction="vertical" style={{ width: '100%' }} size={12}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={12}>
             <Input
               placeholder="Version label (e.g. v2.0)"
               value={editVersionState.v}
@@ -938,7 +938,7 @@ export default function DocumentWalletPage() {
         okText="Save"
       >
         {editFileState && (
-          <Space direction="vertical" style={{ width: '100%' }} size={12}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={12}>
             <Input
               placeholder="Display name"
               value={editFileState.label}

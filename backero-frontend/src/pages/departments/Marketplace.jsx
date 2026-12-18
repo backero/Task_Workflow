@@ -2549,7 +2549,7 @@ function PlanTab({ platform = 'Amazon' }) {
       <Drawer
         open={showPasteModal}
         onClose={() => { setShowPasteModal(false); setPasteHtml(''); }}
-        width={520}
+        size={520}
         closeIcon={<X size={18} />}
         title={
           <div>

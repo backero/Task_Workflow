@@ -119,7 +119,7 @@ export default function AttendancePolicy() {
 
       <Alert
         type="warning" showIcon icon={<CircleAlert size={16} />} style={{ marginBottom: 18 }}
-        message="Safe effective-date handling"
+        title="Safe effective-date handling"
         description="Changes apply to new requests and new payroll periods. Existing finalized attendance and payroll records are never silently rewritten."
       />
 
@@ -156,7 +156,7 @@ export default function AttendancePolicy() {
 
       <Card size="small" className="lg:sticky lg:bottom-3" style={{ marginTop: 18, borderColor: hasChanges ? '#cfe0bc' : '#e7ebe3', boxShadow: hasChanges ? '0 8px 24px rgba(52, 78, 31, .12)' : 'none' }}>
         <Row justify="space-between" align="middle" gutter={[16, 12]}>
-          <Col><Space direction="vertical" size={1}><Text strong>{hasChanges ? 'Unsaved policy changes' : 'All policy settings are saved'}</Text><Text type="secondary" style={{ fontSize: 12 }}>{hasChanges ? 'Review the operational impact, then save when ready.' : 'You can update these controls whenever the organisation policy changes.'}</Text></Space></Col>
+          <Col><Space orientation="vertical" size={1}><Text strong>{hasChanges ? 'Unsaved policy changes' : 'All policy settings are saved'}</Text><Text type="secondary" style={{ fontSize: 12 }}>{hasChanges ? 'Review the operational impact, then save when ready.' : 'You can update these controls whenever the organisation policy changes.'}</Text></Space></Col>
           <Col><Space wrap><Button icon={<RotateCcw size={14} />} disabled={!hasChanges || saveMutation.isPending} onClick={() => setDraft(policy)}>Reset</Button><Button type="primary" icon={<Save size={14} />} loading={saveMutation.isPending} disabled={!hasChanges} onClick={() => saveMutation.mutate(Object.fromEntries(POLICY_KEYS.map((key) => [key, draft[key]])))}>Save policy</Button></Space></Col>
         </Row>
       </Card>

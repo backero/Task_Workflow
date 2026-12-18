@@ -80,14 +80,14 @@ function EmployeeAttendanceDrawer({ employeeId, employeeLabel, open, onClose, ha
   const latest = rows[0];
 
   return (
-    <Drawer open={open} onClose={onClose} width={480} closeIcon={<X size={18} />} title={employeeLabel || 'Attendance History'}>
+    <Drawer open={open} onClose={onClose} size={480} closeIcon={<X size={18} />} title={employeeLabel || 'Attendance History'}>
       {isLoading ? (
         <div style={{ textAlign: 'center', padding: 40 }}><Text type="secondary">Loading…</Text></div>
       ) : (
-        <Space direction="vertical" style={{ width: '100%' }} size={20}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={20}>
           {hasPermission('attendance:correct') && latest && (
             <Card size="small" title="Request Correction (most recent day)">
-              <Space direction="vertical" style={{ width: '100%' }} size={10}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={10}>
                 <Text type="secondary" style={{ fontSize: 12 }}>{dayjs(latest.attendanceDate).format('DD MMM YYYY')} — current: {fmtTime(latest.checkIn)} → {fmtTime(latest.checkOut)}</Text>
                 <Row gutter={8}>
                   <Col span={12}>
@@ -128,7 +128,7 @@ function EmployeeAttendanceDrawer({ employeeId, employeeLabel, open, onClose, ha
           <div>
             <Title level={5} style={{ marginBottom: 8 }}>History</Title>
             {!rows.length ? <Empty description="No attendance records yet" /> : (
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                 {rows.map((r) => (
                   <Card key={r._id} size="small">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -136,7 +136,7 @@ function EmployeeAttendanceDrawer({ employeeId, employeeLabel, open, onClose, ha
                       <Tag color={STATUS_COLOR[r.status] || 'default'}>{r.status || 'NO RECORD'}</Tag>
                     </div>
                     {r.sessions?.length > 1 ? (
-                      <Space direction="vertical" size={2}>
+                      <Space orientation="vertical" size={2}>
                         {r.sessions.map((s, i) => (
                           <Text key={i} type="secondary" style={{ fontSize: 12 }}>{fmtTime(s.checkIn)} → {fmtTime(s.checkOut)}</Text>
                         ))}
@@ -198,11 +198,11 @@ function ManagePeriodsDrawer({ open, onClose, hasPermission }) {
   });
 
   return (
-    <Drawer open={open} onClose={onClose} width={440} closeIcon={<X size={18} />} title="Manage Attendance Periods">
-      <Space direction="vertical" style={{ width: '100%' }} size={20}>
+    <Drawer open={open} onClose={onClose} size={440} closeIcon={<X size={18} />} title="Manage Attendance Periods">
+      <Space orientation="vertical" style={{ width: '100%' }} size={20}>
         <Card size="small" title="Current Period">
           {period ? (
-            <Space direction="vertical" size={4}>
+            <Space orientation="vertical" size={4}>
               <Text style={{ fontSize: 13 }}>{dayjs(period.periodStart).format('DD MMM')} — {dayjs(period.periodEnd).format('DD MMM YYYY')}</Text>
               <Tag color={period.status === 'FINALIZED' ? 'green' : 'blue'}>{period.status}</Tag>
               {hasPermission('period:finalize') && period.status !== 'FINALIZED' && (
@@ -216,7 +216,7 @@ function ManagePeriodsDrawer({ open, onClose, hasPermission }) {
 
         {hasPermission('period:configure') && (
           <Card size="small" title="Period Configs">
-            <Space direction="vertical" style={{ width: '100%' }} size={8}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={8}>
               {configs.map((c) => (
                 <Text key={c._id} style={{ fontSize: 12, display: 'block' }}>
                   Day {c.periodStartDay} → Day {c.periodEndDay}, effective {dayjs(c.effectiveFrom).format('DD MMM YYYY')}
@@ -235,7 +235,7 @@ function ManagePeriodsDrawer({ open, onClose, hasPermission }) {
         {hasPermission('attendance:reprocess') && (
           <Card size="small" title="Advanced: Reprocess">
             <Paragraph type="secondary" style={{ fontSize: 11 }}>Re-derive attendance from raw device events for one employee. Open-period dates recompute directly; finalized dates only get flagged for review.</Paragraph>
-            <Space direction="vertical" style={{ width: '100%' }} size={8}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={8}>
               <Input size="small" placeholder="Employee ID" value={reprocessForm.employee_id} onChange={(e) => setReprocessForm((f) => ({ ...f, employee_id: e.target.value }))} />
               <Row gutter={8}>
                 <Col span={12}><Input type="date" size="small" value={reprocessForm.date_from} onChange={(e) => setReprocessForm((f) => ({ ...f, date_from: e.target.value }))} /></Col>
@@ -291,10 +291,10 @@ function WorkHoursDrawer({ open, onClose }) {
   });
 
   return (
-    <Drawer open={open} onClose={onClose} width={460} closeIcon={<X size={18} />} title="Work Hours & Holidays">
-      <Space direction="vertical" style={{ width: '100%' }} size={20}>
+    <Drawer open={open} onClose={onClose} size={460} closeIcon={<X size={18} />} title="Work Hours & Holidays">
+      <Space orientation="vertical" style={{ width: '100%' }} size={20}>
         <Card size="small" title="Work Hours">
-          <Space direction="vertical" style={{ width: '100%' }} size={8}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={8}>
             {rules.map((r) => (
               <Text key={r._id} style={{ fontSize: 12, display: 'block' }}>
                 {r.ruleKey} = {String(r.value)}, effective {dayjs(r.effectiveFrom).format('DD MMM YYYY')}
@@ -323,7 +323,7 @@ function WorkHoursDrawer({ open, onClose }) {
         </Card>
 
         <Card size="small" title="Weekly Off">
-          <Space direction="vertical" style={{ width: '100%' }} size={8}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={8}>
             {schedules.map((s) => (
               <Text key={s._id} style={{ fontSize: 12, display: 'block' }}>
                 {s.weekOffDays.map((d) => WEEKDAY_OPTIONS[d].label).join(', ')} — effective {dayjs(s.effectiveFrom).format('DD MMM YYYY')}
@@ -345,7 +345,7 @@ function WorkHoursDrawer({ open, onClose }) {
         </Card>
 
         <Card size="small" title="Holiday Calendar">
-          <Space direction="vertical" style={{ width: '100%' }} size={8}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={8}>
             {holidays.map((h) => (
               <div key={h._id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Text style={{ fontSize: 12 }}>
@@ -488,7 +488,7 @@ function BulkAdjustDrawer({ employees, date, onClose }) {
 
   return (
     <Drawer
-      open={!!employees} onClose={onClose} width={420} closeIcon={<X size={18} />}
+      open={!!employees} onClose={onClose} size={420} closeIcon={<X size={18} />}
       title={`Bulk Adjust — ${employees?.length || 0} employee(s), ${date.format('DD MMM YYYY')}`}
       footer={
         <Space style={{ width: '100%' }}>
@@ -497,7 +497,7 @@ function BulkAdjustDrawer({ employees, date, onClose }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <div style={{ maxHeight: 140, overflowY: 'auto', border: '1px solid #e5e7eb', borderRadius: 6, padding: 8 }}>
           {employees?.map((e) => (
             <Tag key={e.employeeId} style={{ marginBottom: 4 }}>{e.fullName} ({e.employeeCode})</Tag>

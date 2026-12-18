@@ -162,10 +162,10 @@ function ProfileDrawer({ employee, onClose, deptById, designationById, canManage
 
   return (
     <Drawer
-      open={!!employee} onClose={onClose} width={480} title="Employee Profile"
+      open={!!employee} onClose={onClose} size={480} title="Employee Profile"
       extra={canEdit && <Button size="small" icon={<Pencil size={12} />} onClick={onEdit}>Edit</Button>}
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={20}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={20}>
         <Space align="center" size={16}>
           <Avatar size={72} src={employee.photo || undefined} icon={<UserIcon size={32} />} />
           <div>
@@ -178,7 +178,7 @@ function ProfileDrawer({ employee, onClose, deptById, designationById, canManage
         </Space>
 
         <Card size="small" title="Contact & Role">
-          <Space direction="vertical" size={10} style={{ width: '100%' }}>
+          <Space orientation="vertical" size={10} style={{ width: '100%' }}>
             <Space><Building2 size={16} color="#9ca3af" /><Text>{deptName} · {designationTitle}</Text></Space>
             <Space><Phone size={16} color="#9ca3af" /><Text>{employee.phone || 'Not provided'}</Text></Space>
             <Space><Mail size={16} color="#9ca3af" /><Text>{employee.email || 'No linked user account'}</Text></Space>
@@ -271,7 +271,7 @@ export default function EmployeeDetails() {
         <Empty image={<IdCard size={40} color="#d1d5db" style={{ margin: '0 auto' }} />} description="No employees found" style={{ marginTop: 40 }} />
       )}
 
-      <Space direction="vertical" size={12} style={{ width: '100%' }}>
+      <Space orientation="vertical" size={12} style={{ width: '100%' }}>
         {employees.map((e) => {
           const deptName = deptById[e.departmentId]?.name || deptById[e.departmentId?._id]?.name || '—';
           const designationTitle = designationById[e.designationId]?.title || designationById[e.designationId?._id]?.title || '—';

@@ -183,7 +183,7 @@ export function DynamicSpecFields({ category, crmSpec, onChange, locked }) {
   const list = crmSpec[category + 'Extra'] || [];
   const update = (list2) => onChange(category + 'Extra', list2);
   return (
-    <Space direction="vertical" style={{ width: '100%', marginTop: 8 }} size={8}>
+    <Space orientation="vertical" style={{ width: '100%', marginTop: 8 }} size={8}>
       {list.map((f, i) => (
         <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: 8, borderRadius: 8, background: '#fafafa' }}>
           <Input size="small" disabled={locked} value={f.label} onChange={(e) => { const l = [...list]; l[i] = { ...l[i], label: e.target.value }; update(l); }} placeholder="Parameters" style={{ flex: 1 }} />
@@ -219,7 +219,7 @@ export function AttachmentBox({ category, crmSpec, onChange, locked, hint }) {
       </div>
       {hint && <Text type="secondary" style={{ fontSize: 10, display: 'block', marginTop: 4 }}>{hint} Files stay on this device — only the name/size is saved with the order.</Text>}
       {list.length > 0 && (
-        <Space direction="vertical" size={4} style={{ marginTop: 6, width: '100%' }}>
+        <Space orientation="vertical" size={4} style={{ marginTop: 6, width: '100%' }}>
           {list.map((f, i) => {
             const kb = f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round((f.size || 0) / 1024)) + ' KB';
             return (
@@ -262,7 +262,7 @@ function SectionHeading({ icon: Icon, children }) {
 // at once, no per-section tab switcher — just section headings down the page.
 export default function OrderSpecTabs({ crmSpec, onChange, locked, detailsContent }) {
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={24}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={24}>
       <section>{detailsContent}</section>
 
       <section>

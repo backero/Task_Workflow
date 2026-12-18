@@ -1372,7 +1372,7 @@ export default function RDPriceCalculator({ presetProduct } = {}) {
       <Drawer
         open={settingsOpen}
         onClose={closeSettingsModal}
-        width={860}
+        size={860}
         closeIcon={<X size={18} />}
         title={<><SettingsIcon size={15} style={{ verticalAlign: '-2px', marginRight: 6 }} />Calculator Settings &amp; Defaults</>}
         footer={

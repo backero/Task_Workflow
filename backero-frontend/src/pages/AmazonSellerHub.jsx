@@ -106,7 +106,7 @@ function HistoricalTrends({ result, loading, error, days, onDaysChange, metricKe
         <div style={{ maxWidth: 620 }}><Title level={5} style={{ margin: '0 0 5px' }}>Historical evidence</Title><Text type="secondary" style={{ fontSize: 12 }}>A point exists only when the signed-in collector publishes a real Amazon reading. Blank days are never filled with estimates.</Text></div>
         <Segmented value={days} onChange={onDaysChange} options={[30, 90, 180].map((value) => ({ label: `${value} days`, value }))} />
       </div>
-      {loading ? <Skeleton active paragraph={{ rows: 8 }} style={{ marginTop: 24 }} /> : error ? <Alert type="error" showIcon style={{ marginTop: 20 }} message="Historical data could not be loaded" description={error} action={<Button size="small" onClick={onRetry}>Retry</Button>} /> : !options.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="History will appear after the collector publishes its first real reading." style={{ margin: '34px 0 18px' }} /> : <>
+      {loading ? <Skeleton active paragraph={{ rows: 8 }} style={{ marginTop: 24 }} /> : error ? <Alert type="error" showIcon style={{ marginTop: 20 }} title="Historical data could not be loaded" description={error} action={<Button size="small" onClick={onRetry}>Retry</Button>} /> : !options.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="History will appear after the collector publishes its first real reading." style={{ margin: '34px 0 18px' }} /> : <>
         <div style={{ marginTop: 20, maxWidth: 620 }}><Text strong style={{ display: 'block', fontSize: 12, marginBottom: 7 }}>Plot recorded metrics</Text><Select mode="multiple" value={metricKeys} onChange={onMetricKeysChange} options={options.map((item) => ({ value: item.key, label: item.label }))} maxTagCount="responsive" placeholder="Choose up to two metrics" style={{ width: '100%' }} /></div>
         {!actualPoints.length || !series.length ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={!actualPoints.length ? 'No real readings are in this date range yet.' : 'Choose one or more metrics to plot.'} style={{ margin: '34px 0 12px' }} /> : <>
           <div style={{ marginTop: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))', borderTop: '1px solid #f0e3cf', borderBottom: '1px solid #f0e3cf', background: '#fffdf9' }}>
@@ -117,7 +117,7 @@ function HistoricalTrends({ result, loading, error, days, onDaysChange, metricKe
         </>}
       </>}
     </Card>
-    {result?.note && <Alert type="info" showIcon message={result.note} style={{ marginBottom: 20 }} />}
+    {result?.note && <Alert type="info" showIcon title={result.note} style={{ marginBottom: 20 }} />}
   </div>;
 }
 
@@ -154,21 +154,21 @@ function CapturedTable({ heading, rows, columns, coverage, searchFields }) {
     return term ? rows.filter((row) => searchFields.some((field) => String(row[field] ?? '').toLowerCase().includes(term))) : rows;
   }, [query, rows, searchFields]);
   return <Card style={{ marginBottom: 20 }}>
-    <Space direction="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
+    <Space orientation="vertical" size={8} style={{ width: '100%', marginBottom: 16 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap', alignItems: 'center' }}>
         <div><Title level={5} style={{ margin: 0 }}>{heading}</Title><Text type="secondary">Captured {dateText(coverage?.capturedAt)} · {numbers.format(rows.length)} rows</Text></div>
         <Input allowClear prefix={<SearchOutlined />} aria-label={`Search ${heading.toLowerCase()}`} placeholder="Search captured rows" value={query} onChange={(event) => setQuery(event.target.value)} style={{ width: 270, maxWidth: '100%' }} />
       </div>
       {coverage?.period && <Text type="secondary">Coverage: {coverage.period}</Text>}
-      {coverage?.status && coverage.status !== 'ok' && <Alert type="info" showIcon message={coverage.status === 'unavailable' ? 'Report not enabled yet' : 'Partial report coverage'} description={coverage.detail} />}
+      {coverage?.status && coverage.status !== 'ok' && <Alert type="info" showIcon title={coverage.status === 'unavailable' ? 'Report not enabled yet' : 'Partial report coverage'} description={coverage.detail} />}
     </Space>
     <Table size="small" dataSource={filtered} columns={columns} rowKey={(row, index) => row.order_id || row.sku || index} scroll={{ x: 1100 }} pagination={{ pageSize: 15, showSizeChanger: false }} locale={{ emptyText: query ? 'No captured rows match your search.' : 'No rows have been captured. This does not mean there are none in Seller Central.' }} />
   </Card>;
 }
 
 function ConnectionCard() {
-  return <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<Space direction="vertical"><Title level={4} style={{ margin: 0 }}>Connect Amazon Seller Central</Title><Paragraph type="secondary" style={{ maxWidth: 560, margin: 0 }}>An administrator can sign in once in the secure local Seller Central collector browser, or connect the official Selling Partner API (SP-API). Backero only publishes the captured seller data for this organization.</Paragraph></Space>}>
-    <Alert type="info" showIcon style={{ textAlign: 'left', maxWidth: 680, margin: '16px auto 0' }} message="What is needed" description="Use the existing collector browser for the automatic read-only capture, or configure authorized SP-API credentials for broader report coverage." />
+  return <Card><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={<Space orientation="vertical"><Title level={4} style={{ margin: 0 }}>Connect Amazon Seller Central</Title><Paragraph type="secondary" style={{ maxWidth: 560, margin: 0 }}>An administrator can sign in once in the secure local Seller Central collector browser, or connect the official Selling Partner API (SP-API). Backero only publishes the captured seller data for this organization.</Paragraph></Space>}>
+    <Alert type="info" showIcon style={{ textAlign: 'left', maxWidth: 680, margin: '16px auto 0' }} title="What is needed" description="Use the existing collector browser for the automatic read-only capture, or configure authorized SP-API credentials for broader report coverage." />
   </Empty></Card>;
 }
 
@@ -201,7 +201,7 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
     { title: 'Total balance', dataIndex: 'totalBalance', width: 130, align: 'right', render: (value) => value ? money(value) : '—' },
   ];
 
-  return <Space direction="vertical" size={16} style={{ width: '100%' }}>
+  return <Space orientation="vertical" size={16} style={{ width: '100%' }}>
     <div style={{ display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
       <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
       <CalendarOutlined style={{ fontSize: 18, color: '#ff9900' }} />
@@ -258,7 +258,7 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
     )}
 
     <Card title="Daily breakdown" loading={loading}>
-      {error && <Alert type="error" showIcon message="Failed to load history" description={error} />}
+      {error && <Alert type="error" showIcon title="Failed to load history" description={error} />}
       {!error && <Table size="small" dataSource={rows} columns={columns} pagination={false} />}
     </Card>
   </Space>;
@@ -339,7 +339,7 @@ export default function AmazonSellerHub() {
   const captureDescription = browserCapture ? 'Backero stores a read-only capture from the authenticated local Seller Central browser. Refresh reloads saved data; it never changes Seller Central.' : 'Backero stores a read-only Amazon SP-API capture. Refresh reloads saved data; it never changes Seller Central.';
   const setSelectedTrendMetrics = (keys) => setTrendMetrics(keys.slice(-2));
   const items = data ? [
-    { key: 'overview', label: 'Overview', children: <><Alert type="info" showIcon style={{ marginBottom: 20 }} message={captureLabel} description={captureDescription} /><BusinessReportSummary rows={data.salesTrafficByDate} /><InventorySummary summary={data.inventorySummary} /><MetricSection heading="Account operations" metrics={data.metrics?.account} /><MetricSection heading="Sales" metrics={data.metrics?.sales} /><MetricSection heading="Order summary" metrics={data.metrics?.orders} /><MetricSection heading="Listing status" metrics={data.metrics?.listing_status} /><MetricSection heading="Finance & customer feedback" metrics={{ ...(data.metrics?.finance || {}), ...(data.metrics?.customer || {}) }} /><MetricSection heading="Seller performance (STEP)" metrics={data.metrics?.step} /></> },
+    { key: 'overview', label: 'Overview', children: <><Alert type="info" showIcon style={{ marginBottom: 20 }} title={captureLabel} description={captureDescription} /><BusinessReportSummary rows={data.salesTrafficByDate} /><InventorySummary summary={data.inventorySummary} /><MetricSection heading="Account operations" metrics={data.metrics?.account} /><MetricSection heading="Sales" metrics={data.metrics?.sales} /><MetricSection heading="Order summary" metrics={data.metrics?.orders} /><MetricSection heading="Listing status" metrics={data.metrics?.listing_status} /><MetricSection heading="Finance & customer feedback" metrics={{ ...(data.metrics?.finance || {}), ...(data.metrics?.customer || {}) }} /><MetricSection heading="Seller performance (STEP)" metrics={data.metrics?.step} /></> },
     { key: 'history', label: 'Yesterday & History', children: <HistoryView historyData={historyData} loading={historyLoading} error={historyError} days={historyDays} onDaysChange={setHistoryDays} /> },
     { key: 'orders', label: 'Orders', children: <CapturedTable heading="Recent orders" rows={orders} columns={orderColumns} coverage={data.coverage?.orders} searchFields={['order_id', 'status', 'fulfillment_channel']} /> },
     { key: 'listings', label: 'Listings & inventory', children: <CapturedTable heading="Listings" rows={listings} columns={listingColumns} coverage={data.coverage?.listings} searchFields={['sku', 'title', 'asin']} /> },
@@ -348,9 +348,9 @@ export default function AmazonSellerHub() {
   ] : [];
   return <main style={{ maxWidth: 1600, margin: '0 auto', minWidth: 0 }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', flexWrap: 'wrap', gap: 16, marginBottom: 24 }}><div><Space size={8} style={{ marginBottom: 8 }}><ApiOutlined style={{ color: '#ff9900' }} /><Text type="secondary" style={{ letterSpacing: 1, fontSize: 11 }}>MARKETPLACE / AMAZON</Text></Space><Title level={3} style={{ margin: '0 0 6px' }}>Amazon Seller Central</Title><Text type="secondary">Your Amazon seller data, brought into Backero through {browserCapture ? 'the authenticated local collector' : 'SP-API'}.</Text></div><Space><Button icon={<ReloadOutlined />} loading={loading} onClick={load}>Refresh saved data</Button><Button loading={forceSyncLoading} onClick={forceSync}>Force Sync & Re-login</Button></Space></div>
-    {error && <Alert type="error" showIcon message="Unable to load Amazon data" description={error} action={<Button size="small" onClick={load}>Retry</Button>} style={{ marginBottom: 20 }} />}
+    {error && <Alert type="error" showIcon title="Unable to load Amazon data" description={error} action={<Button size="small" onClick={load}>Retry</Button>} style={{ marginBottom: 20 }} />}
     {loading && !data && !connectionRequired && <Card><Skeleton active paragraph={{ rows: 7 }} /></Card>}
     {connectionRequired && !loading && <ConnectionCard />}
-    {data && <><Card size="small" style={{ marginBottom: 20, background: '#fff8e8' }}><Space wrap size={[16, 8]}><Tag color="gold">{captureLabel}</Tag><Text style={{ fontSize: 12 }}><strong>Last capture:</strong> {dateText(data.lastScrapedAt)}</Text><Text type="secondary" style={{ fontSize: 12 }}>Website sync: {dateText(data.syncedAt)}</Text></Space></Card>{data.status?.state && data.status.state !== 'ok' && <Alert type="warning" showIcon message="Amazon connection needs attention" description={data.status.detail || 'Check the local Amazon collector configuration.'} style={{ marginBottom: 20 }} />}<Tabs activeKey={activeTab} onChange={setActiveTab} items={items} />{data.limitations?.length > 0 && <Card size="small" style={{ marginTop: 24 }}><Text strong>Capture coverage</Text><ul style={{ margin: '8px 0 0', paddingLeft: 20, fontSize: 12, lineHeight: 1.9 }}>{data.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></Card>}</>}
+    {data && <><Card size="small" style={{ marginBottom: 20, background: '#fff8e8' }}><Space wrap size={[16, 8]}><Tag color="gold">{captureLabel}</Tag><Text style={{ fontSize: 12 }}><strong>Last capture:</strong> {dateText(data.lastScrapedAt)}</Text><Text type="secondary" style={{ fontSize: 12 }}>Website sync: {dateText(data.syncedAt)}</Text></Space></Card>{data.status?.state && data.status.state !== 'ok' && <Alert type="warning" showIcon title="Amazon connection needs attention" description={data.status.detail || 'Check the local Amazon collector configuration.'} style={{ marginBottom: 20 }} />}<Tabs activeKey={activeTab} onChange={setActiveTab} items={items} />{data.limitations?.length > 0 && <Card size="small" style={{ marginTop: 24 }}><Text strong>Capture coverage</Text><ul style={{ margin: '8px 0 0', paddingLeft: 20, fontSize: 12, lineHeight: 1.9 }}>{data.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></Card>}</>}
   </main>;
 }

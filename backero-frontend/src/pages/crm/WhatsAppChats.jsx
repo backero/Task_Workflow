@@ -82,7 +82,7 @@ export default function WhatsAppChats() {
 
   const threadList = (
     <Card bodyStyle={{ padding: 0 }} style={{ height: '100%' }}>
-      <Space direction="vertical" style={{ width: '100%', padding: 12 }}>
+      <Space orientation="vertical" style={{ width: '100%', padding: 12 }}>
         <Select
           value={business}
           onChange={(v) => { setBusiness(v); setOpen(null); }}

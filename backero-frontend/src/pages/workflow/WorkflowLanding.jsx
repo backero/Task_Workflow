@@ -432,10 +432,10 @@ function DeptHubModal({ onClose, onCreated, prefill }) {
 
   return (
     <Drawer
-      open onClose={onClose} width={480} closeIcon={<X size={18} />}
+      open onClose={onClose} size={480} closeIcon={<X size={18} />}
       title={
         submitted ? 'Dept Hub Submitted' : (
-          <Space direction="vertical" size={0}>
+          <Space orientation="vertical" size={0}>
             <Space size={8}>
               <span>{step === 1 ? 'New Cross-Dept Project' : 'Assign to Departments'}</span>
               <span className="text-[10px] font-bold bg-brand-100 text-brand-600 px-2 py-0.5 rounded-full">Step {step}/2</span>
@@ -485,7 +485,7 @@ function DeptHubModal({ onClose, onCreated, prefill }) {
             items={[{ title: 'Project Details' }, { title: 'Dept Assignments' }]}
           />
           {step === 1 ? (
-            <Space direction="vertical" style={{ width: '100%' }} size={14}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={14}>
               {err && <AntText type="danger" style={{ fontSize: 12 }}>{err}</AntText>}
               <div>
                 <AntText strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>Project Name <AntText type="danger">*</AntText></AntText>
@@ -512,7 +512,7 @@ function DeptHubModal({ onClose, onCreated, prefill }) {
               </div>
             </Space>
           ) : (
-            <Space direction="vertical" style={{ width: '100%' }} size={12}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={12}>
               {err && <AntText type="danger" style={{ fontSize: 12 }}>{err}</AntText>}
               <AntText type="secondary" style={{ fontSize: 12 }}>For each department, set the task and assign the manager who will lead it.</AntText>
               {rows.map((row, idx) => (
@@ -612,7 +612,7 @@ function IndividualModal({ onClose, onCreated }) {
 
   return (
     <Drawer
-      open onClose={onClose} width={420} closeIcon={<X size={18} />}
+      open onClose={onClose} size={420} closeIcon={<X size={18} />}
       title={pendingApproval ? 'Sent for Admin Approval' : 'New Individual Task'}
       footer={pendingApproval ? null : (
         <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
@@ -636,7 +636,7 @@ function IndividualModal({ onClose, onCreated }) {
           <Button type="primary" block onClick={onClose}>Done</Button>
         </div>
       ) : (
-        <Space direction="vertical" style={{ width: '100%' }} size={14}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={14}>
           {err && <AntText type="danger" style={{ fontSize: 12 }}>{err}</AntText>}
           <div>
             <AntText strong style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>Task Title <AntText type="danger">*</AntText></AntText>
@@ -744,9 +744,9 @@ function ImportModal({ onClose, onImported }) {
 
   return (
     <Drawer
-      open onClose={onClose} width={520} closeIcon={<X size={18} />}
+      open onClose={onClose} size={520} closeIcon={<X size={18} />}
       title={
-        <Space direction="vertical" size={0}>
+        <Space orientation="vertical" size={0}>
           <span>Bulk Task Import</span>
           <AntText type="secondary" style={{ fontSize: 11, fontWeight: 400 }}>Upload .xlsx or .csv — max 200 rows</AntText>
         </Space>

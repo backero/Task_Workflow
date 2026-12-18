@@ -233,7 +233,7 @@ export default function ManagerDashboard() {
           <Card>
             <SectionHead title="Due in Next 3 Days" sub={`${dueSoon.length} task${dueSoon.length !== 1 ? 's' : ''} coming up`} to="/workflow" toLabel="View Board" />
             {dueSoon.length === 0 ? <Empty text="No tasks due in the next 3 days" /> : (
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {dueSoon.map((task) => {
                   const due = task.dueDate ? getDueLabel(task.dueDate) : null;
                   return (
@@ -265,7 +265,7 @@ export default function ManagerDashboard() {
           <Card>
             <SectionHead title="Pending Approvals" sub={`${approvals.length} task${approvals.length !== 1 ? 's' : ''} waiting`} to="/tasks/approvals" toLabel="Review All" />
             {approvals.length === 0 ? <Empty text="No pending approvals — all clear!" /> : (
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {approvals.map((ap) => (
                   <Card size="small" key={ap._id} hoverable style={{ background: '#fffbe6', borderColor: '#ffe58f' }} onClick={() => ap.taskId && toWorkflow(ap.taskId)}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -292,7 +292,7 @@ export default function ManagerDashboard() {
           <Card>
             <SectionHead title="Low Stock Alerts" sub={lowStock.length > 0 ? `${lowStock.length} product${lowStock.length !== 1 ? 's' : ''} below minimum` : 'All stock levels healthy'} to="/inventory/alerts" toLabel="View Alerts" />
             {lowStock.length === 0 ? <Empty text="All products are well stocked" /> : (
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {lowStock.map((p) => (
                   <Card size="small" key={p._id} style={{ background: '#fff1f0', borderColor: '#ffccc7' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -324,7 +324,7 @@ export default function ManagerDashboard() {
       <Card style={{ marginBottom: 16 }}>
         <SectionHead title="Technical Queries" sub={`${techQueries.pendingCount} pending from Sales team`} to="/crm/queries" toLabel="View All" />
         {techQueries.recent.length === 0 ? <Empty text="No pending technical queries" /> : (
-          <Space direction="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: '100%' }}>
             {techQueries.recent.map((q) => (
               <Card size="small" key={q._id} style={{ background: '#fff0f6', borderColor: '#ffadd2' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
@@ -354,7 +354,7 @@ export default function ManagerDashboard() {
       <Card>
         <SectionHead title="Active Team Tasks" sub="Sorted by due date" to="/workflow" toLabel="Full Board" />
         {teamTasks.length === 0 ? <Empty text="No active tasks" /> : (
-          <Space direction="vertical" style={{ width: '100%' }} split={<div style={{ borderBottom: '1px solid #f0f0f0' }} />}>
+          <Space orientation="vertical" style={{ width: '100%' }} separator={<div style={{ borderBottom: '1px solid #f0f0f0' }} />}>
             {teamTasks.map((task) => {
               const due = task.dueDate ? getDueLabel(task.dueDate) : null;
               return (

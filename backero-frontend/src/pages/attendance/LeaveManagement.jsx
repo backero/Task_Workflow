@@ -75,7 +75,7 @@ function RequestsTab() {
       </Card>
 
       <Modal open={!!rejectTarget} onCancel={() => setRejectTarget(null)} footer={null} title="Reject Leave Request" destroyOnClose>
-        <Space direction="vertical" style={{ width: '100%', marginTop: 16 }} size={12}>
+        <Space orientation="vertical" style={{ width: '100%', marginTop: 16 }} size={12}>
           <Input.TextArea rows={3} placeholder="Reason for rejection (optional)" value={rejectNote} onChange={(e) => setRejectNote(e.target.value)} />
           <Space style={{ width: '100%' }}>
             <Button style={{ flex: 1 }} onClick={() => setRejectTarget(null)}>Cancel</Button>
@@ -113,7 +113,7 @@ function BalancesTab() {
 
   return (
     <Card size="small" title="Set Leave Balance" style={{ maxWidth: 640 }}>
-      <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={12}>
         <Row gutter={8}>
           <Col span={12}>
             <Text style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>Employee</Text>
@@ -130,7 +130,7 @@ function BalancesTab() {
         </Row>
 
         {form.employee_id && (
-          <Space direction="vertical" style={{ width: '100%' }} size={4}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={4}>
             {balances.map((b) => (
               <Text key={b._id} style={{ fontSize: 12, display: 'block' }}>
                 {b.leaveTypeId?.name}: {b.totalDays - b.usedDays} / {b.totalDays} days left
@@ -181,7 +181,7 @@ function TypesTab() {
 
   return (
     <Card size="small" title="Leave Types" style={{ maxWidth: 520 }} loading={isLoading}>
-      <Space direction="vertical" style={{ width: '100%' }} size={8}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={8}>
         {types.map((t) => (
           <div key={t._id} style={{ display: 'flex', justifyContent: 'space-between' }}>
             <Text style={{ fontSize: 13 }}>{t.name} ({t.code})</Text>

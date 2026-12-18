@@ -34,7 +34,7 @@ function KioskBadgeSection({ employeeId }) {
         Print this QR code onto the employee's ID badge — scanning it on the kiosk phone punches them in/out.
         A PIN is an optional backup if the badge is lost or damaged.
       </Text>
-      <Space direction="vertical" style={{ width: '100%' }} size={10}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={10}>
         {qrImage && (
           <img src={qrImage} alt="Kiosk QR badge" style={{ width: 160, height: 160, border: '1px solid #f0f0f0', borderRadius: 8 }} />
         )}
@@ -217,7 +217,7 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
 
   return (
     <Drawer
-      open={open} onClose={onClose} width={460}
+      open={open} onClose={onClose} size={460}
       title={isEdit ? `Edit — ${editEmployee?.fullName}` : createdEmployee ? `Added — ${createdEmployee.fullName}` : 'Add Employee'}
       footer={
         createdEmployee ? (
@@ -231,7 +231,7 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
       }
     >
       <form onSubmit={handleSubmit(mutation.mutate)}>
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           {photoTarget && (
             <Space align="center" size={14}>
               <Avatar size={56} src={photoTarget.photo || undefined} icon={<UserIcon size={24} />} />
@@ -436,7 +436,7 @@ export default function EmployeeFormDrawer({ open, onClose, editEmployee, depart
 
           <div>
             <Text strong style={{ display: 'block', marginBottom: 8, fontSize: 12 }}>Bank Details (for payslips)</Text>
-            <Space direction="vertical" style={{ width: '100%' }} size={10}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={10}>
               <Controller name="bank_name" control={control} render={({ field }) => <Input {...field} placeholder="Bank Name" />} />
               <Row gutter={12}>
                 <Col span={12}>

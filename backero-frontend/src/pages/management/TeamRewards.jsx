@@ -50,7 +50,7 @@ function GrantDrawer({ open, reward, onClose }) {
 
   return (
     <Drawer
-      open={open} onClose={onClose} width={420}
+      open={open} onClose={onClose} size={420}
       title={`Grant Reward — ${reward.department || ''}`}
       footer={
         <Space style={{ width: '100%' }}>
@@ -59,11 +59,11 @@ function GrantDrawer({ open, reward, onClose }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={20}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={20}>
         <div>
           <Text strong style={{ display: 'block', marginBottom: 10, fontSize: 12 }}>Reward Type *</Text>
           <Radio.Group value={rewardType} onChange={(e) => setRewardType(e.target.value)} style={{ width: '100%' }}>
-            <Space direction="vertical" style={{ width: '100%' }} size={8}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={8}>
               {REWARD_TYPES.map((r) => (
                 <Radio key={r.value} value={r.value} style={{ width: '100%', padding: '8px 12px', border: `1px solid ${rewardType === r.value ? '#669c2c' : '#f0f0f0'}`, borderRadius: 8, background: rewardType === r.value ? '#fffbe6' : undefined }}>
                   <Space size={8}><r.icon size={14} color="#669c2c" />{r.label}</Space>

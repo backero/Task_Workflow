@@ -189,7 +189,7 @@ export default function FounderDashboard() {
         <Col span={8}>
           <Card>
             <SectionHeader title="Finance Overview" sub="Income vs Expense" to="/finance/ledger" toLabel="Ledger" />
-            <Space direction="vertical" style={{ width: '100%' }} split={<div style={{ borderBottom: '1px solid #f0f0f0' }} />}>
+            <Space orientation="vertical" style={{ width: '100%' }} separator={<div style={{ borderBottom: '1px solid #f0f0f0' }} />}>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><Text type="secondary">Today's Income</Text><Text strong style={{ color: '#389e0d' }}>₹{fmt(finance.todayIncome)}</Text></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><Text type="secondary">Today's Expense</Text><Text strong type="danger">₹{fmt(finance.todayExpense)}</Text></div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><Text>Today Net</Text><Text strong style={{ color: (finance.todayNet || 0) >= 0 ? '#389e0d' : '#cf1322' }}>₹{fmt(finance.todayNet)}</Text></div>
@@ -242,7 +242,7 @@ export default function FounderDashboard() {
           <Card>
             <SectionHeader title="CRM Pipeline" sub={`${crm.totalLeads || 0} leads · ${pct(crm.conversionRate)} win rate`} to="/crm/pipeline" toLabel="Pipeline" />
             {crmPipeData.length > 0 ? (
-              <Space direction="vertical" style={{ width: '100%' }} size={12}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={12}>
                 {crmPipeData.map((item) => (
                   <div key={item.name}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 4 }}>
@@ -299,7 +299,7 @@ export default function FounderDashboard() {
             {approvals.length === 0 ? (
               <Empty description="All approvals are clear!" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {approvals.map((ap) => (
                   <Card size="small" key={ap._id}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
@@ -326,7 +326,7 @@ export default function FounderDashboard() {
             {topEmps.length === 0 ? (
               <Empty description="No task data yet" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }} size={12}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={12}>
                 {topEmps.map((emp, i) => (
                   <div key={emp.userId || i} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                     <Text type="secondary" style={{ width: 20, fontSize: 12, textAlign: 'center' }}>#{i + 1}</Text>
@@ -354,7 +354,7 @@ export default function FounderDashboard() {
             {recentTasks.length === 0 ? (
               <Empty description="No tasks created yet" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {recentTasks.map((task) => (
                   <div key={task._id} style={{ padding: '8px 0', borderBottom: '1px solid #f0f0f0' }}>
                     <Space size={4} wrap>
@@ -380,7 +380,7 @@ export default function FounderDashboard() {
             {alerts.length === 0 ? (
               <Empty description="No critical alerts" image={Empty.PRESENTED_IMAGE_SIMPLE} />
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {alerts.map((alert) => (
                   <Card size="small" key={alert._id} style={{ background: '#fff2f0', borderColor: '#ffccc7' }}>
                     <Space align="start">
@@ -404,7 +404,7 @@ export default function FounderDashboard() {
         {techQueries.recent.length === 0 ? (
           <Empty description="No pending technical queries" image={Empty.PRESENTED_IMAGE_SIMPLE} />
         ) : (
-          <Space direction="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: '100%' }}>
             {techQueries.recent.map((q) => (
               <Card size="small" key={q._id} style={{ background: '#fff0f6', borderColor: '#ffadd2' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>

@@ -191,16 +191,21 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onEx
   // Collapsed rail: skip the group wrapper entirely rather than just blanking its label —
   // antd still renders an (empty) .ant-menu-item-group-title box for a null-label group,
   // which showed up as uneven gaps between icon clusters at every section boundary.
-  const renderMenuChildren = (items) =>
+  // antd's Menu requires unique keys tree-wide, not just per-parent — but a few pages
+  // (Raw Materials, Product Catalog) are intentionally reachable from two different
+  // sections (Operations > Inventory and Departments > Production), so the same `to`
+  // path legitimately appears as a leaf twice. Prefix every leaf key with its parent's
+  // key so both entries stay, each still navigating to the same `to`.
+  const renderMenuChildren = (items, parentKey) =>
     items.map((child) =>
       child.children
         ? {
-            key: child.label,
+            key: `${parentKey}>${child.label}`,
             label: child.label,
-            children: renderMenuChildren(child.children),
+            children: renderMenuChildren(child.children, `${parentKey}>${child.label}`),
           }
         : {
-            key: child.to,
+            key: `${parentKey}>${child.to}`,
             label: <NavLink to={child.to} onClick={handleNavClick}>{child.label}</NavLink>,
           }
     );
@@ -213,7 +218,7 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onEx
             key: item.label,
             icon: <MenuIcon Icon={item.icon} />,
             label: item.label,
-            children: renderMenuChildren(item.children),
+            children: renderMenuChildren(item.children, item.label),
           }
         : {
             key: item.to,

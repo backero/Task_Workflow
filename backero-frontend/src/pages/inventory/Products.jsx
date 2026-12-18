@@ -169,7 +169,7 @@ function ProductFormDrawer({ open, onClose, onSuccess, initial }) {
 
   return (
     <Drawer
-      open={open} onClose={onClose} width={560}
+      open={open} onClose={onClose} size={560}
       title={initial ? `Edit — ${initial.name}` : 'Add New Product'}
       footer={
         <Space style={{ width: '100%' }}>
@@ -212,7 +212,7 @@ function StockAdjustDrawer({ product, onClose, onSuccess }) {
 
   return (
     <Drawer
-      open={!!product} onClose={onClose} width={400}
+      open={!!product} onClose={onClose} size={400}
       title="Stock Movement"
       footer={
         product && (
@@ -224,7 +224,7 @@ function StockAdjustDrawer({ product, onClose, onSuccess }) {
       }
     >
       {product && (
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           <Text type="secondary">{product.name} · <Text strong>{product.currentStock} {product.unit}</Text> current</Text>
           <Space.Compact style={{ width: '100%' }}>
             <Button type={type === 'IN' ? 'primary' : 'default'} style={{ flex: 1, background: type === 'IN' ? '#059669' : undefined, borderColor: type === 'IN' ? '#059669' : undefined }} onClick={() => setType('IN')}>Stock In</Button>
@@ -451,7 +451,7 @@ export default function Products() {
         title={<Space size={8}><Trash2 size={16} color="#ef4444" />Delete Product?</Space>}
       >
         {deleteProduct && (
-          <Space direction="vertical" style={{ width: '100%' }} size={16}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={16}>
             <Text type="secondary">This cannot be undone.</Text>
             <Card size="small" style={{ background: '#fafafa' }}>
               <Text strong>{deleteProduct.name}</Text>

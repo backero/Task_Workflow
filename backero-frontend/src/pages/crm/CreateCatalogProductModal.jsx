@@ -59,7 +59,7 @@ export function CreateCatalogProductModal({ nextCode, defaultName, saving, onClo
       open
       onClose={onClose}
       title="Create Product"
-      width={520}
+      size={520}
       footer={
         <Space style={{ width: '100%' }}>
           <Button onClick={onClose} style={{ flex: 1 }}>Cancel</Button>

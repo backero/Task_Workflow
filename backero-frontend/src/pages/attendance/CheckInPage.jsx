@@ -61,7 +61,7 @@ export default function CheckInPage() {
     if (status === 'not-punched') {
       return (
         <Card className="check-in-card">
-          <Space direction="vertical" style={{ width: '100%', textAlign: 'center' }}>
+          <Space orientation="vertical" style={{ width: '100%', textAlign: 'center' }}>
             <h2>Good Morning! 🌅</h2>
             <p style={{ color: '#999' }}>Ready to start your day?</p>
             <Button
@@ -82,7 +82,7 @@ export default function CheckInPage() {
     if (status === 'office-in') {
       return (
         <Card className="check-in-card checked-in-card">
-          <Space direction="vertical" style={{ width: '100%', textAlign: 'center' }}>
+          <Space orientation="vertical" style={{ width: '100%', textAlign: 'center' }}>
             <h2 style={{ color: '#52c41a' }}>✓ Clocked In</h2>
             <div style={{ fontSize: 32, fontWeight: 'bold', color: '#52c41a' }}>
               {workHours.toFixed(2)} hrs
@@ -119,7 +119,7 @@ export default function CheckInPage() {
     if (status === 'on-break') {
       return (
         <Card className="check-in-card on-break-card">
-          <Space direction="vertical" style={{ width: '100%', textAlign: 'center' }}>
+          <Space orientation="vertical" style={{ width: '100%', textAlign: 'center' }}>
             <h2 style={{ color: '#faad14' }}>☕ On Break</h2>
             <p style={{ color: '#666' }}>Take your time, we'll be here when you get back</p>
             <Button
@@ -139,7 +139,7 @@ export default function CheckInPage() {
     if (status === 'office-out') {
       return (
         <Card className="check-in-card checked-out-card">
-          <Space direction="vertical" style={{ width: '100%', textAlign: 'center' }}>
+          <Space orientation="vertical" style={{ width: '100%', textAlign: 'center' }}>
             <h2 style={{ color: '#1890ff' }}>🎉 Great Work!</h2>
             <Tag color="blue">Punched Out</Tag>
             <div style={{ fontSize: 28, fontWeight: 'bold', color: '#52c41a', marginTop: 15 }}>
@@ -177,7 +177,7 @@ export default function CheckInPage() {
       {punches.length > 0 && (
         <Card style={{ marginTop: 30 }}>
           <h3>Today's Punches</h3>
-          <Space direction="vertical" style={{ width: '100%' }}>
+          <Space orientation="vertical" style={{ width: '100%' }}>
             {punches.map((punch, idx) => (
               <div key={idx} style={{ padding: 10, borderLeft: '3px solid #667eea', paddingLeft: 15 }}>
                 <div style={{ fontWeight: 'bold' }}>

@@ -31,7 +31,7 @@ export default function InventoryAlerts() {
             />
           </Card>
         ) : (
-          <Space direction="vertical" style={{ width: '100%' }} size={12}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={12}>
             {alerts.map((product) => (
               <Card key={product._id} style={{ borderInlineStart: `4px solid ${product.currentStock === 0 ? '#ef4444' : '#f97316'}` }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

@@ -84,7 +84,7 @@ export default function MyLeave() {
         <>
           <Alert
             type="info" showIcon style={{ marginBottom: 16 }}
-            message="Leave is confirmed only after admin approval"
+            title="Leave is confirmed only after admin approval"
             description="Apply CL or SL with the exact dates and reason. The final paid/unpaid impact is shown after approval according to the company leave policy."
           />
           <Row gutter={16} style={{ marginBottom: 16 }}>
@@ -114,7 +114,7 @@ export default function MyLeave() {
       )}
 
       <Modal open={applyOpen} onCancel={closeApply} footer={null} title="Apply for Leave" destroyOnClose>
-        <Space direction="vertical" style={{ width: '100%', marginTop: 16 }} size={12}>
+        <Space orientation="vertical" style={{ width: '100%', marginTop: 16 }} size={12}>
           <div>
             <Text style={{ fontSize: 12, display: 'block', marginBottom: 4 }}>Leave Type</Text>
             <Select

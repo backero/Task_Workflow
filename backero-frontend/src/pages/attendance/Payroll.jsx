@@ -62,7 +62,7 @@ function NewPeriodDrawer({ open, onClose }) {
 
   return (
     <Drawer
-      open={open} onClose={onClose} width={360} closeIcon={<X size={18} />} title="New Payroll Period"
+      open={open} onClose={onClose} size={360} closeIcon={<X size={18} />} title="New Payroll Period"
       footer={
         <Space style={{ width: '100%' }}>
           <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
@@ -70,7 +70,7 @@ function NewPeriodDrawer({ open, onClose }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <div>
           <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Period Start *</Text>
           <Input type="date" value={form.period_start} onChange={(e) => setForm((f) => ({ ...f, period_start: e.target.value }))} />
@@ -108,7 +108,7 @@ function SalaryDrawer({ open, onClose, employees }) {
 
   return (
     <Drawer
-      open={open} onClose={onClose} width={360} closeIcon={<X size={18} />} title="Set Employee Salary"
+      open={open} onClose={onClose} size={360} closeIcon={<X size={18} />} title="Set Employee Salary"
       footer={
         <Space style={{ width: '100%' }}>
           <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
@@ -116,7 +116,7 @@ function SalaryDrawer({ open, onClose, employees }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <div>
           <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Employee</Text>
           <Select
@@ -157,7 +157,7 @@ function CorrectionDrawer({ record, onClose }) {
 
   return (
     <Drawer
-      open={!!record} onClose={onClose} width={380} closeIcon={<X size={18} />} title={record ? `Correct — ${record.employeeFullName}` : ''}
+      open={!!record} onClose={onClose} size={380} closeIcon={<X size={18} />} title={record ? `Correct — ${record.employeeFullName}` : ''}
       footer={
         <Space style={{ width: '100%' }}>
           <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
@@ -165,7 +165,7 @@ function CorrectionDrawer({ record, onClose }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <Row gutter={12}>
           <Col span={12}>
             <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Basic Earnings (₹)</Text>
@@ -234,7 +234,7 @@ function LineItemsDrawer({ record, onClose }) {
 
   return (
     <Drawer
-      open={!!record} onClose={onClose} width={380} closeIcon={<X size={18} />} title={record ? `Payslip Line Items — ${record.employeeFullName}` : ''}
+      open={!!record} onClose={onClose} size={380} closeIcon={<X size={18} />} title={record ? `Payslip Line Items — ${record.employeeFullName}` : ''}
       footer={
         <Space style={{ width: '100%' }}>
           <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
@@ -242,7 +242,7 @@ function LineItemsDrawer({ record, onClose }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={14}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={14}>
         <Text type="secondary" style={{ fontSize: 11 }}>
           These feed directly into the generated payslip PDF's Earnings/Deductions tables. Basic
           earnings and attendance-based deductions are computed automatically and not editable here.
@@ -329,7 +329,7 @@ function ImportSalaryModal({ periodId, onClose }) {
       okText="Import" okButtonProps={{ loading: mutation.isPending, disabled: !file }}
       onOk={() => mutation.mutate()}
     >
-      <Space direction="vertical" size={10} style={{ width: '100%' }}>
+      <Space orientation="vertical" size={10} style={{ width: '100%' }}>
         <Text type="secondary" style={{ fontSize: 12 }}>
           Upload the Excel sheet of salaries already paid for this period. Matches employees by their Employee ID column —
           this marks the period as finalized once imported.
@@ -383,7 +383,7 @@ function ImportAttendanceModal({ open, onClose }) {
       okText="Import" okButtonProps={{ loading: mutation.isPending, disabled: !file }}
       onOk={() => mutation.mutate()}
     >
-      <Space direction="vertical" size={10} style={{ width: '100%' }}>
+      <Space orientation="vertical" size={10} style={{ width: '100%' }}>
         <Text type="secondary" style={{ fontSize: 12 }}>
           Upload a monthly attendance sheet (one row per employee, one column per calendar day
           — the usual Excel format). Employees are matched by name; each day's status (FD/HD/A/
@@ -427,7 +427,7 @@ function PayrollGroupForm({ group, onDone }) {
   });
 
   return (
-    <Space direction="vertical" style={{ width: '100%' }} size={12}>
+    <Space orientation="vertical" style={{ width: '100%' }} size={12}>
       <div>
         <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Group Name *</Text>
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Field Contractors" />
@@ -492,8 +492,8 @@ function PayrollGroupsDrawer({ open, onClose }) {
   ];
 
   return (
-    <Drawer open={open} onClose={onClose} width={480} closeIcon={<X size={18} />} title="Payroll Groups">
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+    <Drawer open={open} onClose={onClose} size={480} closeIcon={<X size={18} />} title="Payroll Groups">
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <Text type="secondary" style={{ fontSize: 12 }}>
           Group employees with a different payroll cycle (e.g. contractors paid 1st–31st instead of the
           org default 21st–20th). Assign employees to a group from "Assign Payroll Group".
@@ -549,8 +549,8 @@ function AssignGroupDrawer({ open, onClose }) {
   ];
 
   return (
-    <Drawer open={open} onClose={onClose} width={560} closeIcon={<X size={18} />} title="Assign Payroll Group">
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+    <Drawer open={open} onClose={onClose} size={560} closeIcon={<X size={18} />} title="Assign Payroll Group">
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <Space style={{ width: '100%' }}>
           <Select
             style={{ flex: 1 }} placeholder="Assign selected to…" value={targetGroup} allowClear
@@ -619,7 +619,7 @@ function PeriodRecords({ periodId, canManage, canFinalize }) {
       title: 'Actions', key: 'actions', align: 'right',
       render: (_, r) => (
         r.pendingCorrection ? (
-          <Space direction="vertical" size={4} align="end">
+          <Space orientation="vertical" size={4} align="end">
             <Text style={{ fontSize: 11 }} type="secondary">Pending → {INR(r.pendingCorrection.proposedBasicEarnings)} / {INR(r.pendingCorrection.proposedDeductions)}</Text>
             <Space size={8}>
               <Button
@@ -761,7 +761,7 @@ export default function Payroll() {
 
       <Alert
         type="info" showIcon style={{ marginBottom: 16 }}
-        message="Payroll workflow"
+        title="Payroll workflow"
         description="Create the 21st–20th period, generate records after attendance is reviewed, then finalize. Finalized employees can download their payslip. For previously paid salaries, use Import Paid Salaries on the matching period."
       />
 

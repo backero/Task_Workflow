@@ -766,7 +766,7 @@ export default function RawMaterialsPage() {
 
       {/* ════════════ ADD / EDIT DRAWER ════════════ */}
       <Drawer
-        open={showForm} onClose={closeForm} width={720}
+        open={showForm} onClose={closeForm} size={720}
         title={editMat ? `Edit Material — ${editMat.name}` : 'Add New Raw Material'}
         footer={
           <Space style={{ width: '100%' }}>
@@ -777,7 +777,7 @@ export default function RawMaterialsPage() {
           </Space>
         }
       >
-        <Space direction="vertical" style={{ width: '100%' }} size={20}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={20}>
           {/* OCR Banner */}
           <Card size="small" style={{ background: '#f0fdf4', borderColor: '#bbf7d0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
@@ -890,7 +890,7 @@ export default function RawMaterialsPage() {
                 <Text type="secondary" style={{ fontSize: 12 }}>Current Total Stock</Text>
                 <Text strong style={{ fontSize: 18 }}>{inlineBatches.reduce((s, b) => s + (parseFloat(b.quantity) || 0), 0).toLocaleString('en-IN')} {form.unit}</Text>
               </div>
-              <Space direction="vertical" style={{ width: '100%' }} size={8}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={8}>
                 {inlineBatches.map((b, i) => {
                   const exp = batchExpLabel(b);
                   return (
@@ -957,7 +957,7 @@ export default function RawMaterialsPage() {
 
       {/* ════════════ BATCH ADD DRAWER ════════════ */}
       <Drawer
-        open={!!showBatch} onClose={() => setShowBatch(null)} width={460}
+        open={!!showBatch} onClose={() => setShowBatch(null)} size={460}
         title={<Space size={8}><Pencil size={14} />Add Batch to Material</Space>}
         footer={
           <Space style={{ width: '100%' }}>
@@ -967,7 +967,7 @@ export default function RawMaterialsPage() {
         }
       >
         {showBatch && (
-          <Space direction="vertical" style={{ width: '100%' }} size={16}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={16}>
             <Card size="small" style={{ background: '#f6faff', borderColor: '#e5edf7' }}>
               <div style={{ display: 'flex', gap: 10 }}>
                 <div style={{ width: 38, height: 38, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fef3c7', color: '#d97706', flexShrink: 0 }}><Package size={16} /></div>
@@ -1040,7 +1040,7 @@ export default function RawMaterialsPage() {
             {(showBatch.batches||[]).length > 0 && (
               <>
                 <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>Existing Batches — {showBatch.batches.length} total</Text>
-                <Space direction="vertical" style={{ width: '100%' }} size={6}>
+                <Space orientation="vertical" style={{ width: '100%' }} size={6}>
                   {showBatch.batches.map((b, i) => {
                     const today = new Date();
                     const days = b.expiryDate ? Math.ceil((new Date(b.expiryDate) - today) / (1000*60*60*24)) : null;
@@ -1068,7 +1068,7 @@ export default function RawMaterialsPage() {
 
       {/* ════════════ BATCH EDIT DRAWER ════════════ */}
       <Drawer
-        open={!!editBatch} onClose={() => setEditBatch(null)} width={460}
+        open={!!editBatch} onClose={() => setEditBatch(null)} size={460}
         title={<Space size={8}><Pencil size={14} />Edit Batch</Space>}
         footer={
           editBatch && (
@@ -1086,7 +1086,7 @@ export default function RawMaterialsPage() {
         }
       >
         {editBatch && (
-          <Space direction="vertical" style={{ width: '100%' }} size={16}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={16}>
             <Card size="small" style={{ background: '#f6faff', borderColor: '#e5edf7' }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <div style={{ width: 32, height: 32, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#ede9fe', color: '#7c3aed', flexShrink: 0 }}><Package size={14} /></div>
@@ -1135,7 +1135,7 @@ export default function RawMaterialsPage() {
 
       {/* ════════════ LOW STOCK DRAWER ════════════ */}
       <Drawer
-        open={showLowStock} onClose={() => setShowLowStock(false)} width={460}
+        open={showLowStock} onClose={() => setShowLowStock(false)} size={460}
         title={<Space size={8}><AlertTriangle size={16} color="#d97706" />Low Stock Alerts</Space>}
         footer={<Button block onClick={() => setShowLowStock(false)}>Close</Button>}
       >
@@ -1146,11 +1146,11 @@ export default function RawMaterialsPage() {
             <Text type="secondary" style={{ fontSize: 12 }}>No materials are below minimum stock levels.</Text>
           </div>
         ) : (
-          <Space direction="vertical" style={{ width: '100%' }} size={20}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={20}>
             {outOfStockMats.length > 0 && (
               <div>
                 <Text strong style={{ fontSize: 12, color: '#dc2626', display: 'block', marginBottom: 8 }}><Ban size={13} style={{ marginRight: 4 }} />Out of Stock ({outOfStockMats.length})</Text>
-                <Space direction="vertical" style={{ width: '100%' }} size={0}>
+                <Space orientation="vertical" style={{ width: '100%' }} size={0}>
                   {outOfStockMats.map(m => (
                     <div key={m._id||m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid #f8fafc', fontSize: 12 }}>
                       <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444', flexShrink: 0 }} />
@@ -1164,7 +1164,7 @@ export default function RawMaterialsPage() {
             {lowStockMats.length > 0 && (
               <div>
                 <Text strong style={{ fontSize: 12, color: '#d97706', display: 'block', marginBottom: 8 }}><AlertTriangle size={13} style={{ marginRight: 4 }} />Low Stock ({lowStockMats.length})</Text>
-                <Space direction="vertical" style={{ width: '100%' }} size={0}>
+                <Space orientation="vertical" style={{ width: '100%' }} size={0}>
                   {lowStockMats.map(m => (
                     <div key={m._id||m.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 0', borderBottom: '1px solid #f8fafc', fontSize: 12 }}>
                       <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#f59e0b', flexShrink: 0 }} />
@@ -1181,14 +1181,14 @@ export default function RawMaterialsPage() {
 
       {/* ════════════ RECORD USAGE DRAWER ════════════ */}
       <Drawer
-        open={!!showUsage} onClose={() => { setShowUsage(null); setReturnTarget(null); }} width={460}
+        open={!!showUsage} onClose={() => { setShowUsage(null); setReturnTarget(null); }} size={460}
         title={<Space size={8}><ClipboardList size={14} color="#f97316" />Record Usage</Space>}
       >
         {showUsage && (() => {
           const stock = totalStock(showUsage);
           const isLow = showUsage.enableMinStock && stock > 0 && stock <= (showUsage.minStockLevel || 0);
           return (
-            <Space direction="vertical" style={{ width: '100%' }} size={16}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={16}>
               <Card size="small" style={{ background: '#f6faff', borderColor: '#e5edf7' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                   <div style={{ minWidth: 0 }}>
@@ -1207,7 +1207,7 @@ export default function RawMaterialsPage() {
               ) : returnTarget ? (
                 <Card size="small" title={<Space size={6}><Download size={13} color="#10b981" />Return to Stock</Space>}>
                   <Text type="secondary" style={{ fontSize: 11 }}>Ref: {returnTarget.issueNumber} · {returnTarget.purpose}</Text>
-                  <Space direction="vertical" style={{ width: '100%', marginTop: 10 }} size={10}>
+                  <Space orientation="vertical" style={{ width: '100%', marginTop: 10 }} size={10}>
                     <Field label="Return Quantity" required span={24}>
                       <Input type="number" min="0.01" step="0.01" max={returnTarget.maxReturnable} value={returnQty} onChange={e => setReturnQty(e.target.value)} placeholder={`Max: ${returnTarget.maxReturnable} ${returnTarget.unit}`} autoFocus />
                     </Field>
@@ -1221,7 +1221,7 @@ export default function RawMaterialsPage() {
                   </Space>
                 </Card>
               ) : (
-                <Space direction="vertical" style={{ width: '100%' }} size={10}>
+                <Space orientation="vertical" style={{ width: '100%' }} size={10}>
                   <Field label={`Quantity (${showUsage.unit})`} required span={24}>
                     <Input type="number" min="0.01" step="0.01" max={stock} value={usageForm.quantity} onChange={e => setUsageForm(f => ({ ...f, quantity: e.target.value }))} placeholder={`Max: ${stock} ${showUsage.unit}`} />
                   </Field>
@@ -1243,7 +1243,7 @@ export default function RawMaterialsPage() {
                   ) : usageRecords.length === 0 ? (
                     <Text type="secondary" style={{ fontSize: 12 }}>No usage recorded yet for this material.</Text>
                   ) : (
-                    <Space direction="vertical" style={{ width: '100%' }} size={6}>
+                    <Space orientation="vertical" style={{ width: '100%' }} size={6}>
                       {usageRecords.map(r => {
                         const returned = r.type === 'issue' ? returnedQtyFor(r._id) : 0;
                         const maxRet = r.type === 'issue' ? r.quantity - returned : 0;

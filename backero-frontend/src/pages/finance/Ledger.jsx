@@ -35,7 +35,7 @@ function TransactionDrawer({ open, onClose, onSuccess }) {
       title="Record Transaction"
       open={open}
       onClose={onClose}
-      width={420}
+      size={420}
       footer={
         <Space style={{ width: '100%' }}>
           <Button onClick={onClose} style={{ flex: 1 }}>Cancel</Button>
@@ -43,7 +43,7 @@ function TransactionDrawer({ open, onClose, onSuccess }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <Controller
           name="type" control={control}
           render={({ field }) => (

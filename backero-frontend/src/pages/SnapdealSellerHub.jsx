@@ -110,7 +110,7 @@ function derivedRatio(area, numerator, denominator) {
 
 function AdsLoginNotice({ section, status }) {
   if (section?.state !== 'needs_login') return null;
-  return <Alert type="warning" showIcon message="Snapdeal Ads needs its own sign-in"
+  return <Alert type="warning" showIcon title="Snapdeal Ads needs its own sign-in"
     description={<>
       <Paragraph style={{ marginBottom: 8 }}>{section.detail || 'Sign in to Snapdeal Ads in the existing seller browser. The Seller Panel connection is separate.'}</Paragraph>
       {status && <Paragraph style={{ marginBottom: 8 }}>Latest read: {status.state}. {status.detail}{status.at ? ` Reported ${dateText(status.at)}.` : ''}</Paragraph>}
@@ -119,7 +119,7 @@ function AdsLoginNotice({ section, status }) {
 }
 
 function HistoryView({ historyData, loading, error, days, onDaysChange }) {
-  if (error) return <Alert type="error" message="History unavailable" description={error} style={{ marginBottom: 20 }} />;
+  if (error) return <Alert type="error" title="History unavailable" description={error} style={{ marginBottom: 20 }} />;
   if (loading) return <Card><Skeleton active paragraph={{ rows: 4 }} /></Card>;
   if (!historyData?.length) return <Empty description="No historical data available yet. Data is captured once per day." />;
 
@@ -289,7 +289,7 @@ export default function SnapdealSellerHub() {
     { key: 'history', label: 'Yesterday & History', children: <HistoryView historyData={historyData} loading={historyLoading} error={historyError} days={historyDays} onDaysChange={setHistoryDays} /> },
     { key: 'listings', label: 'Listings & stock', children: <DataTable title="Captured listings & stock" rows={data.listings} columns={listingColumns} coverage={data.coverage?.listings} fields={['sku', 'title', 'brand', 'category', 'status', 'pog_id']} rowKey={(row, index) => `${row.sku || row.pog_id}-${index}`} description="Read-only catalog records captured from Seller Panel. Product rating percentages retain the panel's percentage scale; they are not star ratings. Check each row's capture time before acting on stock or prices." /> },
     { key: 'orders', label: 'Orders & returns', children: <>
-      <Alert type="info" showIcon message="Account summaries, not individual order history" description="This capture contains Seller Panel order and return counters. It does not include individual order IDs, customer details, or a complete order archive." style={{ marginBottom: 20 }} />
+      <Alert type="info" showIcon title="Account summaries, not individual order history" description="This capture contains Seller Panel order and return counters. It does not include individual order IDs, customer details, or a complete order archive." style={{ marginBottom: 20 }} />
       <MetricSection title="Order summary" area={metrics.orders} />
       <MetricSection title="Return summary" area={metrics.returns} />
     </> },
@@ -300,7 +300,7 @@ export default function SnapdealSellerHub() {
     </> },
     { key: 'ads', label: 'Ads', children: <>
       <AdsLoginNotice section={adsSection} status={adsOnlyFailure ? data.status : null} />
-      <Alert type="info" showIcon message="Saved advertising capture · separate from organic traffic" description={`Advertising report period: ${valueText(ads.range_from?.value)} to ${valueText(ads.range_to?.value)}. The values below retain their own capture dates. A failed new ads read may leave an older capture visible.`} style={{ marginBottom: 20 }} />
+      <Alert type="info" showIcon title="Saved advertising capture · separate from organic traffic" description={`Advertising report period: ${valueText(ads.range_from?.value)} to ${valueText(ads.range_to?.value)}. The values below retain their own capture dates. A failed new ads read may leave an older capture visible.`} style={{ marginBottom: 20 }} />
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
         {[{ title: 'Ads CTR', value: adsCtr, note: 'Captured clicks ÷ impressions', date: ads.clicks?.capturedAt }, { title: 'Ads CVR', value: adsCvr, note: 'Captured conversions ÷ clicks', date: ads.conversions?.capturedAt }].map((tile) => <Col xs={24} sm={12} key={tile.title}><Card size="small">
           <Statistic title={tile.title} value={tile.value ?? 'Unavailable'} formatter={() => percent(tile.value)} />
@@ -309,7 +309,7 @@ export default function SnapdealSellerHub() {
         </Card></Col>)}
       </Row>
       <MetricSection title="Advertising summary" area={metrics.ads} description="Advertising totals apply to the report dates above. They are not account-wide organic traffic figures." />
-      <Alert type="info" showIcon message="Keyword-level metrics are unavailable" description="This Seller Panel capture does not include keyword-level search terms, impressions, clicks or conversions." />
+      <Alert type="info" showIcon title="Keyword-level metrics are unavailable" description="This Seller Panel capture does not include keyword-level search terms, impressions, clicks or conversions." />
     </> },
   ] : [];
 
@@ -322,7 +322,7 @@ export default function SnapdealSellerHub() {
       </div>
       <Space><Button icon={<ReloadOutlined />} loading={loading} onClick={fetchData}>Refresh saved data</Button><Button loading={forceSyncLoading} onClick={forceSync}>Force Sync & Re-login</Button></Space>
     </div>
-    {error && <Alert type="error" showIcon message="Unable to load Snapdeal data" description={error} action={<Button size="small" onClick={fetchData}>Retry</Button>} style={{ marginBottom: 20 }} />}
+    {error && <Alert type="error" showIcon title="Unable to load Snapdeal data" description={error} action={<Button size="small" onClick={fetchData}>Retry</Button>} style={{ marginBottom: 20 }} />}
     {loading && !data && <Card><Skeleton active paragraph={{ rows: 8 }} /></Card>}
     {data && <>
       <Card size="small" style={{ marginBottom: 20, background: '#f5f7ef' }}>
@@ -334,9 +334,9 @@ export default function SnapdealSellerHub() {
         <Paragraph type="secondary" style={{ fontSize: 12, margin: '8px 0 0' }}>This page checks saved data every minute. Refresh reloads the latest saved capture; it does not start a new seller scrape. Each section and record shows its own capture time.</Paragraph>
       </Card>
       <AdsLoginNotice section={adsSection} status={adsOnlyFailure ? data.status : null} />
-      {data.status?.state && data.status.state !== 'ok' && !adsOnlyFailure && <Alert type="warning" showIcon message={data.status.state === 'needs_you' ? 'Snapdeal Seller Panel login needs attention' : 'Some seller data could not be refreshed'} description={`${data.status.detail || 'Check the Seller Panel connection.'}${data.status.at ? ` Reported ${dateText(data.status.at)}.` : ''} Previously captured figures remain dated below and may not reflect the latest seller data.`} style={{ marginBottom: 20 }} />}
-      {isStale(data.lastScrapedAt) && <Alert type="warning" showIcon message="Saved seller data is more than 8 hours old" description="These figures may have changed in Snapdeal. Check the seller connection; refreshing this page only reloads the saved capture." style={{ marginBottom: 20 }} />}
-      {!parseDate(data.lastScrapedAt) && <Alert type="info" showIcon message="Waiting for the first Seller Panel capture" description="Missing values are shown as unavailable rather than zero." style={{ marginBottom: 20 }} />}
+      {data.status?.state && data.status.state !== 'ok' && !adsOnlyFailure && <Alert type="warning" showIcon title={data.status.state === 'needs_you' ? 'Snapdeal Seller Panel login needs attention' : 'Some seller data could not be refreshed'} description={`${data.status.detail || 'Check the Seller Panel connection.'}${data.status.at ? ` Reported ${dateText(data.status.at)}.` : ''} Previously captured figures remain dated below and may not reflect the latest seller data.`} style={{ marginBottom: 20 }} />}
+      {isStale(data.lastScrapedAt) && <Alert type="warning" showIcon title="Saved seller data is more than 8 hours old" description="These figures may have changed in Snapdeal. Check the seller connection; refreshing this page only reloads the saved capture." style={{ marginBottom: 20 }} />}
+      {!parseDate(data.lastScrapedAt) && <Alert type="info" showIcon title="Waiting for the first Seller Panel capture" description="Missing values are shown as unavailable rather than zero." style={{ marginBottom: 20 }} />}
       <Tabs items={tabItems} activeKey={activeTab} onChange={setActiveTab} destroyOnHidden={false} />
       {data.limitations?.length > 0 && <Card size="small" style={{ marginTop: 24 }}><Text strong>Capture coverage</Text><ul style={{ margin: '8px 0 0', paddingLeft: 20, color: '#57534e', fontSize: 12, lineHeight: 1.9 }}>{data.limitations.map((item, index) => <li key={index}>{item}</li>)}</ul></Card>}
     </>}

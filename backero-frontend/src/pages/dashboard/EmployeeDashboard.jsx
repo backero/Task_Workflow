@@ -115,7 +115,7 @@ export default function EmployeeDashboard() {
           style={{ marginBottom: 16 }}
           type="error"
           showIcon
-          message={`You have ${overdueTasks.length} overdue task${overdueTasks.length > 1 ? 's' : ''}`}
+          title={`You have ${overdueTasks.length} overdue task${overdueTasks.length > 1 ? 's' : ''}`}
           description={overdueTasks.map((t) => t.title).join(', ')}
           action={<Link to="/workflow"><Button size="small" danger type="primary">View Now</Button></Link>}
         />
@@ -130,7 +130,7 @@ export default function EmployeeDashboard() {
             {uniqueTasks.length === 0 ? (
               <Empty description="No active tasks — you're all caught up!" />
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }} split={<div style={{ borderBottom: '1px solid #f0f0f0' }} />}>
+              <Space orientation="vertical" style={{ width: '100%' }} separator={<div style={{ borderBottom: '1px solid #f0f0f0' }} />}>
                 {uniqueTasks.map((task) => {
                   const due = task.dueDate ? getDueLabel(task.dueDate) : null;
                   return (
@@ -164,9 +164,9 @@ export default function EmployeeDashboard() {
         </Col>
 
         <Col span={8}>
-          <Space direction="vertical" style={{ width: '100%' }} size={16}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={16}>
             <Card title="Quick Actions">
-              <Space direction="vertical" style={{ width: '100%' }}>
+              <Space orientation="vertical" style={{ width: '100%' }}>
                 {[
                   { label: 'View My Tasks', sub: 'All tasks assigned to me', to: '/tasks/my' },
                   { label: 'Kanban Board', sub: 'Visual task board', to: '/tasks/kanban' },
@@ -188,7 +188,7 @@ export default function EmployeeDashboard() {
               {myLeads.length === 0 ? (
                 <Empty description="No follow-ups scheduled" image={Empty.PRESENTED_IMAGE_SIMPLE} />
               ) : (
-                <Space direction="vertical" style={{ width: '100%' }}>
+                <Space orientation="vertical" style={{ width: '100%' }}>
                   {myLeads.map((lead) => (
                     <Link key={lead._id} to={`/crm/leads/${lead._id}`}>
                       <Card size="small" hoverable>
@@ -212,7 +212,7 @@ export default function EmployeeDashboard() {
                 title={<div><div style={{ fontWeight: 700 }}>My Queries</div><Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{myQueries.length} pending</Text></div>}
                 extra={<Link to="/crm/queries">View all <ArrowRight /></Link>}
               >
-                <Space direction="vertical" style={{ width: '100%' }}>
+                <Space orientation="vertical" style={{ width: '100%' }}>
                   {myQueries.map((q) => (
                     <Card key={q._id} size="small" style={{ background: '#fff1f0', borderColor: '#ffccc7' }}>
                       <Space size={4} style={{ marginBottom: 4 }}>

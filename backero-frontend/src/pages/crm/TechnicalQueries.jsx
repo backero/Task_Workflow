@@ -77,7 +77,7 @@ export default function TechnicalQueries() {
           />
         </Card>
       ) : (
-        <Space direction="vertical" style={{ width: '100%' }} size={16}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={16}>
           {queries.map((q) => (
             <Card key={q._id}>
               <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16 }}>
@@ -141,7 +141,7 @@ export default function TechnicalQueries() {
       <Drawer
         open={!!replyQuery}
         onClose={() => setReplyQuery(null)}
-        width={480}
+        size={480}
         title={
           <div>
             <div>Reply to Query</div>
@@ -167,7 +167,7 @@ export default function TechnicalQueries() {
         }
       >
         {replyQuery && (
-          <Space direction="vertical" style={{ width: '100%' }} size={16}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={16}>
             <Card size="small" style={{ background: '#fafafa' }}>
               <Text type="secondary" style={{ fontSize: 11, textTransform: 'uppercase', fontWeight: 600 }}>Question</Text>
               <Paragraph style={{ fontSize: 13, marginBottom: 4 }}>{replyQuery.description}</Paragraph>

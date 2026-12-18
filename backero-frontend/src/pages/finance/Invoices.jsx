@@ -462,7 +462,7 @@ function InvoiceForm({ existingInv, prefillLead, orgData, onClose, onSaved }) {
 
   return (
     <Drawer
-      open onClose={onClose} width={880} closeIcon={<X size={18} />}
+      open onClose={onClose} size={880} closeIcon={<X size={18} />}
       title={existingInv ? `Edit ${existingInv.invoiceNumber}` : 'New Invoice'}
     >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
@@ -1159,7 +1159,7 @@ function PaymentModal({ inv, onClose }) {
   });
   return (
     <Drawer
-      open onClose={onClose} width={380} closeIcon={<X size={18} />} title="Record Payment"
+      open onClose={onClose} size={380} closeIcon={<X size={18} />} title="Record Payment"
       footer={
         <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
           <Button onClick={onClose}>Cancel</Button>

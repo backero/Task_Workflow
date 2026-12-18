@@ -38,7 +38,7 @@ function RequestCard({ request, onApprove, onReject, isMutating }) {
 
   return (
     <Card>
-      <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={12}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
           <div>
             <Tag color="blue">{PLATFORM_LABELS[request.platform] || request.platform}</Tag>
@@ -71,7 +71,7 @@ function RequestCard({ request, onApprove, onReject, isMutating }) {
               <Button danger icon={<X size={14} />} style={{ flex: 1 }} disabled={isMutating} onClick={() => setRejecting(true)}>Reject</Button>
             </Space>
           ) : (
-            <Space direction="vertical" style={{ width: '100%' }} size={8}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={8}>
               <Input.TextArea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Why is this being rejected?" autoFocus />
               <Space style={{ width: '100%' }}>
                 <Button style={{ flex: 1 }} onClick={() => { setRejecting(false); setNotes(''); }}>Cancel</Button>
@@ -156,7 +156,7 @@ export default function SocialApprovals() {
         </Card>
       )}
 
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         {data?.map((request) => (
           <RequestCard
             key={request._id}

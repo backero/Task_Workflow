@@ -77,14 +77,14 @@ export default function HolidaysCard({ full = false }) {
 
   return (
     <Card size="small" title={<Space size={6}><CalendarDays size={14} />Holidays & Week Off</Space>} loading={holidaysLoading || scheduleLoading}>
-      <Space direction="vertical" style={{ width: '100%' }} size={12}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={12}>
         {weekOffSummary}
         <div>
           <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 6 }}>Holiday Calendar</Text>
           {allHolidays.length === 0 ? (
             <Empty description="No holidays declared yet" image={Empty.PRESENTED_IMAGE_SIMPLE} />
           ) : (
-            <Space direction="vertical" size={4} style={{ width: '100%', maxHeight: 260, overflowY: 'auto' }}>
+            <Space orientation="vertical" size={4} style={{ width: '100%', maxHeight: 260, overflowY: 'auto' }}>
               {allHolidays.map((h) => (
                 <div key={h._id} style={{ display: 'flex', justifyContent: 'space-between', opacity: isPast(h.occ) ? 0.5 : 1 }}>
                   <Text style={{ fontSize: 13 }}>{h.name}</Text>

@@ -34,7 +34,7 @@ function AddDeviceDrawer({ open, onClose }) {
 
   return (
     <Drawer
-      open={open} onClose={onClose} width={400} closeIcon={<X size={18} />} title="Add Device"
+      open={open} onClose={onClose} size={400} closeIcon={<X size={18} />} title="Add Device"
       footer={
         <Space style={{ width: '100%' }}>
           <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
@@ -48,7 +48,7 @@ function AddDeviceDrawer({ open, onClose }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={16}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={16}>
         <div>
           <Text strong style={{ display: 'block', marginBottom: 6, fontSize: 12 }}>Device Name *</Text>
           <Input value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} placeholder="Front Gate Scanner" />
@@ -113,7 +113,7 @@ function ImportConfigDrawer({ device, onClose }) {
 
   return (
     <Drawer
-      open={!!device} onClose={onClose} width={400} closeIcon={<X size={18} />} title={`CSV Import Config — ${device?.name}`}
+      open={!!device} onClose={onClose} size={400} closeIcon={<X size={18} />} title={`CSV Import Config — ${device?.name}`}
       footer={
         <Space style={{ width: '100%' }}>
           <Button style={{ flex: 1 }} onClick={onClose}>Cancel</Button>
@@ -121,7 +121,7 @@ function ImportConfigDrawer({ device, onClose }) {
         </Space>
       }
     >
-      <Space direction="vertical" style={{ width: '100%' }} size={14}>
+      <Space orientation="vertical" style={{ width: '100%' }} size={14}>
         {[
           ['employeeRefColumn', 'Employee Code Column'], ['dateColumn', 'Date Column'],
           ['checkInColumn', 'Check-in Column'], ['checkOutColumn', 'Check-out Column'],

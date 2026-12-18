@@ -546,7 +546,7 @@ function SlotDrawer({ slot, slots, prodUsers, isManager, onClose, onPatch, onRem
   }, [slot]);
 
   if (!slot) {
-    return <Drawer open={false} onClose={onClose} width={480} />;
+    return <Drawer open={false} onClose={onClose} size={480} />;
   }
 
   const readiness = readinessEntries(slot.readiness);
@@ -559,7 +559,7 @@ function SlotDrawer({ slot, slots, prodUsers, isManager, onClose, onPatch, onRem
 
   return (
     <Drawer
-      open={!!slot} onClose={onClose} width={480}
+      open={!!slot} onClose={onClose} size={480}
       title={
         <div>
           <div>{order.catalogProduct?.name || order.orderNumber || 'Batch'}</div>

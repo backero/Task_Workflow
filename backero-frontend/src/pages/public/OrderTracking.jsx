@@ -80,7 +80,7 @@ export default function OrderTracking() {
       </div>
 
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '32px 16px' }}>
-        <Space direction="vertical" style={{ width: '100%' }} size={24}>
+        <Space orientation="vertical" style={{ width: '100%' }} size={24}>
           <Card>
             <Text type="secondary" style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase' }}>Your Order</Text>
             <Title level={4} style={{ margin: '4px 0' }}>{data.orderTitle}</Title>
@@ -119,7 +119,7 @@ export default function OrderTracking() {
                 <div><Text type="secondary" style={{ fontSize: 13 }}>No updates yet — we'll notify you via WhatsApp as work progresses.</Text></div>
               </div>
             ) : (
-              <Space direction="vertical" style={{ width: '100%' }} size={12}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={12}>
                 {data.updates.map((u, i) => (
                   <div key={i} style={{ display: 'flex', gap: 12 }}>
                     <div style={{ width: 28, height: 28, borderRadius: '50%', background: '#eff6ff', border: '1px solid #bfdbfe', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

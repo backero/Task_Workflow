@@ -199,7 +199,7 @@ export default function HelpDrawer() {
         title={content?.page || 'Help'}
         open={open}
         onClose={() => setOpen(false)}
-        width={340}
+        size={340}
         styles={{ body: { padding: 0, display: 'flex', flexDirection: 'column' } }}
       >
         <Tabs

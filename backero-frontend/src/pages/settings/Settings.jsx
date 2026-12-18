@@ -192,7 +192,7 @@ export default function Settings() {
                 <Button type="link" size="small" icon={<Camera size={12} />} style={{ paddingLeft: 0 }} onClick={() => avatarInputRef.current?.click()}>Change photo</Button>
               </div>
             </Space>
-            <Space direction="vertical" style={{ width: '100%' }} size={16}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={16}>
               <Row gutter={12}>
                 <Col span={12}><Field label="First Name"><Controller name="firstName" control={control} render={({ field }) => <Input placeholder="e.g. Surya" {...field} />} /></Field></Col>
                 <Col span={12}><Field label="Last Name"><Controller name="lastName" control={control} render={({ field }) => <Input placeholder="e.g. Raj" {...field} />} /></Field></Col>
@@ -211,7 +211,7 @@ export default function Settings() {
         <Card>
           <Title level={5} style={{ marginBottom: 16 }}>Change Password</Title>
           <form onSubmit={submitPass(passwordMutation.mutate)}>
-            <Space direction="vertical" style={{ width: '100%' }} size={16}>
+            <Space orientation="vertical" style={{ width: '100%' }} size={16}>
               <Field label="Current Password"><Input.Password {...regPass('currentPassword', { required: true })} /></Field>
               <Field label="New Password"><Input.Password {...regPass('newPassword', { required: true, minLength: { value: 8, message: 'Min 8 chars' } })} /></Field>
               <Button type="primary" htmlType="submit" loading={passwordMutation.isPending}>Change Password</Button>
@@ -225,7 +225,7 @@ export default function Settings() {
       children: (
         <Card>
           <Title level={5} style={{ marginBottom: 16 }}>Notification Preferences</Title>
-          <Space direction="vertical" style={{ width: '100%' }} split={<div style={{ borderBottom: '1px solid #f0f0f0' }} />}>
+          <Space orientation="vertical" style={{ width: '100%' }} separator={<div style={{ borderBottom: '1px solid #f0f0f0' }} />}>
             {[
               { key: 'inApp', label: 'In-App Notifications', desc: 'Show notifications inside the platform' },
               { key: 'whatsapp', label: 'WhatsApp Notifications', desc: 'Receive alerts on WhatsApp' },
@@ -260,11 +260,11 @@ export default function Settings() {
       key: 'invoice', label: 'Invoice Settings',
       children: (
         <form onSubmit={submitInv(invoiceMutation.mutate)}>
-          <Space direction="vertical" style={{ width: '100%' }} size={16}>
+          <Space orientation="vertical" style={{ width: '100%' }} size={16}>
             <Card>
               <Title level={5} style={{ marginBottom: 4 }}>Company Details</Title>
               <Text type="secondary" style={{ fontSize: 13, display: 'block', marginBottom: 16 }}>Appears on invoices and payslips (e.g. the salary slip letterhead).</Text>
-              <Space direction="vertical" style={{ width: '100%' }} size={16}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={16}>
                 <Field label="Company Name"><Input {...regInv('companyName')} placeholder="Backero" /></Field>
                 <Field label="GST Number"><Input {...regInv('gstNumber')} placeholder="29ABCDE1234F1Z5" /></Field>
                 <Row gutter={[12, 16]}>
@@ -278,7 +278,7 @@ export default function Settings() {
 
             <Card>
               <Title level={5} style={{ marginBottom: 16 }}>Invoice General</Title>
-              <Space direction="vertical" style={{ width: '100%' }} size={16}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={16}>
                 <Field label="Company Logo URL" hint="This logo appears on all invoices and PDFs.">
                   <Input {...regInv('logo')} placeholder="https://example.com/logo.png" />
                   {logoPreview && (
@@ -373,7 +373,7 @@ export default function Settings() {
           {revealedKey && (
             <Card size="small" style={{ background: '#fffbe6', borderColor: '#ffe58f', marginBottom: 16 }}>
               <Text strong style={{ fontSize: 13, color: '#874d00', display: 'block', marginBottom: 12 }}>Save these now — they will not be shown again.</Text>
-              <Space direction="vertical" style={{ width: '100%' }} size={12}>
+              <Space orientation="vertical" style={{ width: '100%' }} size={12}>
                 <div>
                   <Text strong style={{ display: 'block', marginBottom: 4, fontSize: 12 }}>API Key (X-Backero-Api-Key)</Text>
                   <Space.Compact style={{ width: '100%' }}>
