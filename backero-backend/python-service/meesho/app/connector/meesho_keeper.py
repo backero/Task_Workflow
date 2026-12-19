@@ -21,6 +21,7 @@ The decision logic is a pure class (``KeeperLogic``) so it is tested without a b
 """
 from __future__ import annotations
 
+import os
 import threading
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -117,7 +118,10 @@ class MeeshoKeeper(threading.Thread):
         try:
             with sync_playwright() as pw:
                 ctx = pw.chromium.launch_persistent_context(
-                    str(self.session_dir), headless=False, viewport={"width": 1400, "height": 900})
+                    str(self.session_dir),
+                    headless=os.environ.get("MARKETPLACE_KEEPER_HEADLESS", "false").lower() == "true",
+                    viewport={"width": 1400, "height": 900},
+                )
                 try:
                     page = ctx.pages[0] if ctx.pages else ctx.new_page()
                     from app.connectors import panel_reader

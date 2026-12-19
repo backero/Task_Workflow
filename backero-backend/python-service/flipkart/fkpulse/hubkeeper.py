@@ -17,6 +17,7 @@ The decision logic is a pure class (``KeeperLogic``) so it is tested without a b
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -134,7 +135,10 @@ class HubKeeper(threading.Thread):
         try:
             with sync_playwright() as pw:
                 ctx = pw.chromium.launch_persistent_context(
-                    str(self.profile), headless=False, viewport={"width": 1400, "height": 900}, args=["--start-minimized"])
+                    str(self.profile),
+                    headless=os.environ.get("MARKETPLACE_KEEPER_HEADLESS", "false").lower() == "true",
+                    viewport={"width": 1400, "height": 900}, args=["--start-minimized"],
+                )
                 try:
                     _log("hub_keeper").info("keeper_window_open")
                     page = ctx.pages[0] if ctx.pages else ctx.new_page()

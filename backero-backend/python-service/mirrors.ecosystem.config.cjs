@@ -19,6 +19,10 @@ const MIRROR_ENV = {
   MEESHO_ORGANIZATION_ID: MARKETPLACE_ORGANIZATION_ID,
   SNAPDEAL_ORGANIZATION_ID: MARKETPLACE_ORGANIZATION_ID,
   FLIPKART_ORGANIZATION_ID: MARKETPLACE_ORGANIZATION_ID,
+  // The live collector runs on a server without a desktop display. Local
+  // development keeps the visible browser default; production explicitly
+  // uses Chromium headless so the keeper does not immediately crash.
+  MARKETPLACE_KEEPER_HEADLESS: 'true',
 };
 const pythonFor = (platform) => path.join(__dirname, platform === 'amazon' ? 'flipkart' : platform, 'venv', windows ? 'Scripts' : 'bin', windows ? 'python.exe' : 'python');
 // max_restarts is a lifetime cap, not a per-incident one — PM2 never resets it
