@@ -75,7 +75,15 @@ def capture_timestamp(value):
 def is_successful_capture(data):
     status = data.get('status') or {}
     state = status.get('state') if isinstance(status, dict) else status
-    return state not in {'needs_you', 'needs_connection', 'error', 'failed'}
+    if state in {'needs_you', 'needs_connection', 'error', 'failed'}:
+        return False
+    # Flipkart's reader uses a sellerhub_error object instead of a generic
+    # state. Treat an expired Seller Hub session exactly like any other
+    # failed capture; otherwise its old SQLite metrics get stamped as today's
+    # history every time the publisher runs.
+    if isinstance(status, dict) and status.get('sellerhub_error'):
+        return False
+    return True
 
 
 def amazon_sales_traffic_metrics(row):
