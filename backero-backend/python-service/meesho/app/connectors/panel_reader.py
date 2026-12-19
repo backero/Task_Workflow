@@ -203,7 +203,15 @@ def _open_nav(page, *labels: str, expect: str | None = None) -> None:
     page.goto(authenticated_home(page), wait_until="domcontentloaded", timeout=60_000)
     page.wait_for_timeout(3_000)
     for label in labels:
-        page.get_by_text(label, exact=True).first.click(timeout=8_000)
+        # The Supplier Panel lazily redraws its left navigation after the
+        # home page load. Eight seconds was too short on the live account and
+        # caused every later area to be reported as failed even though the
+        # session itself was valid. Bring the item into view and allow the
+        # panel's normal slow render before declaring it unavailable.
+        target = page.get_by_text(label, exact=True).first
+        target.wait_for(state="visible", timeout=20_000)
+        target.scroll_into_view_if_needed(timeout=10_000)
+        target.click(timeout=20_000)
         page.wait_for_timeout(1_200)
     page.wait_for_timeout(4_000)
     if expect:
