@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 from app.config import load_config, get, DATA_DIR  # noqa: E402
 from app.database import get_conn, init_db, kpis, alerts as db_alerts  # noqa: E402
+from app.connectors.panel_reader import init_panel_tables  # noqa: E402
 from app import scheduler as sched_mod  # noqa: E402
 
 DB_PATH = os.path.join(DATA_DIR, "saas.db")
@@ -84,6 +85,10 @@ def main():
     conn = get_conn(DB_PATH)
     try:
         init_db(conn)
+        # The browser collector writes its real Seller Panel readings here.
+        # A first-run scheduler used to sync before this table was created,
+        # crash, and leave the SaaS displaying an old snapshot.
+        init_panel_tables(conn)
         empty = conn.execute("SELECT COUNT(*) AS c FROM listings").fetchone()["c"] == 0
     finally:
         conn.close()

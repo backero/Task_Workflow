@@ -9,7 +9,7 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 from pathlib import Path
 
@@ -51,7 +51,16 @@ def capture_day(value):
         parsed = datetime.now(timezone.utc)
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.astimezone(ZoneInfo('Asia/Kolkata')).strftime('%Y-%m-%d')
+    return safe_capture_timestamp(parsed).astimezone(ZoneInfo('Asia/Kolkata')).strftime('%Y-%m-%d')
+
+
+def safe_capture_timestamp(value):
+    """Prevent a mis-set collector clock from publishing tomorrow's history."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    value = value.astimezone(timezone.utc)
+    now = datetime.now(timezone.utc)
+    return now if value > now + timedelta(minutes=5) else value
 
 
 def capture_timestamp(value):
@@ -60,7 +69,7 @@ def capture_timestamp(value):
         parsed = datetime.fromisoformat(str(value).replace('Z', '+00:00'))
     except (TypeError, ValueError):
         return None
-    return parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed.astimezone(timezone.utc)
+    return safe_capture_timestamp(parsed)
 
 
 def is_successful_capture(data):

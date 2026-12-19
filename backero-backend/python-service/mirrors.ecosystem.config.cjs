@@ -8,6 +8,18 @@ const publisherPlatforms = ['amazon', 'flipkart', 'meesho', 'snapdeal'];
 // closed terminal silently killed marketplace data collection for that
 // platform until someone noticed. PM2 now owns both so they auto-restart.
 const schedulerPlatforms = ['meesho', 'snapdeal', 'flipkart'];
+// A mirror must always be bound to one explicit tenant and destination DB.
+// Without this, a PM2 restart left the publishers alive but unable to write
+// anything (and silently kept the older dashboard snapshot visible).
+const MARKETPLACE_ORGANIZATION_ID = '6a02d20ccb2acc5941d6e79d';
+const MIRROR_ENV = {
+  PYTHONUNBUFFERED: '1',
+  MARKETPLACE_MIRROR_DATABASE: 'backero',
+  MARKETPLACE_MIRROR_ORGANIZATION_ID: MARKETPLACE_ORGANIZATION_ID,
+  MEESHO_ORGANIZATION_ID: MARKETPLACE_ORGANIZATION_ID,
+  SNAPDEAL_ORGANIZATION_ID: MARKETPLACE_ORGANIZATION_ID,
+  FLIPKART_ORGANIZATION_ID: MARKETPLACE_ORGANIZATION_ID,
+};
 const pythonFor = (platform) => path.join(__dirname, platform === 'amazon' ? 'flipkart' : platform, 'venv', windows ? 'Scripts' : 'bin', windows ? 'python.exe' : 'python');
 // max_restarts is a lifetime cap, not a per-incident one — PM2 never resets it
 // while the process keeps re-crashing within min_uptime, so 10 could be used
@@ -35,7 +47,7 @@ module.exports = {
       args: ['--platform', platform, '--watch'],
       cwd: __dirname,
       ...RESILIENT,
-      env: { PYTHONUNBUFFERED: '1' },
+      env: MIRROR_ENV,
     })),
     ...schedulerPlatforms.map((platform) => ({
       name: `${platform}-scheduler`,
@@ -43,7 +55,7 @@ module.exports = {
       interpreter: pythonFor(platform),
       cwd: path.join(__dirname, platform),
       ...RESILIENT,
-      env: { PYTHONUNBUFFERED: '1' },
+      env: MIRROR_ENV,
     })),
     // Flipkart never had a watchdog_sync.py (only meesho/snapdeal do) — no
     // Mongo readPreference workaround was ever deployed for it, consistent
@@ -55,7 +67,7 @@ module.exports = {
       interpreter: pythonFor(platform),
       cwd: path.join(__dirname, platform),
       ...RESILIENT,
-      env: { PYTHONUNBUFFERED: '1' },
+      env: MIRROR_ENV,
     })),
   ],
 };
