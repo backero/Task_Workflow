@@ -12,6 +12,7 @@ const root = __dirname;
 const capturePath = path.join(root, 'data', 'capture.json');
 const session = process.env.AMAZON_BROWSER_SESSION || 'amazon-seller-connect';
 const pollSeconds = Math.max(120, Number(process.env.AMAZON_BROWSER_POLL_SECONDS || 900));
+const headed = String(process.env.AMAZON_BROWSER_HEADED || '').toLowerCase() === 'true';
 const dashboardUrl = 'https://sellercentral.amazon.in/amazonsell/business?ref=homepage_direct_serve_ngs';
 const browserBinary = process.env.AGENT_BROWSER_BIN
   || (process.platform === 'win32'
@@ -27,7 +28,7 @@ function browser(...args) {
   // avoids turning a transient browser hiccup into a false "needs login" state.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return execFileSync(browserBinary, ['--session', session, ...args], {
+      return execFileSync(browserBinary, ['--session', session, ...(headed ? ['--headed'] : []), ...args], {
         encoding: 'utf8', timeout: 90_000, windowsHide: true,
       });
     } catch (error) {

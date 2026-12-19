@@ -139,7 +139,10 @@ class SnapdealKeeper(threading.Thread):
         try:
             with sync_playwright() as pw:
                 ctx = pw.chromium.launch_persistent_context(
-                    str(self.profile_dir), headless=False, viewport={"width": 1400, "height": 900})
+                    str(self.profile_dir),
+                    headless=os.environ.get("MARKETPLACE_KEEPER_HEADLESS", "false").lower() == "true",
+                    viewport={"width": 1400, "height": 900},
+                )
                 try:
                     self._restore_cookies(ctx)
                     page = ctx.pages[0] if ctx.pages else ctx.new_page()

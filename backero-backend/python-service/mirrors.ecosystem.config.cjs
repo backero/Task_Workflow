@@ -22,7 +22,7 @@ const MIRROR_ENV = {
   // The live collector runs on a server without a desktop display. Local
   // development keeps the visible browser default; production explicitly
   // uses Chromium headless so the keeper does not immediately crash.
-  MARKETPLACE_KEEPER_HEADLESS: 'true',
+  MARKETPLACE_KEEPER_HEADLESS: windows ? 'false' : 'true',
 };
 const pythonFor = (platform) => path.join(__dirname, platform === 'amazon' ? 'flipkart' : platform, 'venv', windows ? 'Scripts' : 'bin', windows ? 'python.exe' : 'python');
 // max_restarts is a lifetime cap, not a per-incident one — PM2 never resets it
@@ -42,7 +42,11 @@ module.exports = {
       // This is the visible, user-authenticated Seller Central browser. Keep
       // the session name explicit so PM2 and the sign-in window use one
       // shared read-only collector session.
-      env: { AMAZON_BROWSER_SESSION: 'amazon-seller-refresh', AMAZON_BROWSER_POLL_SECONDS: '900' },
+      env: {
+        AMAZON_BROWSER_SESSION: 'amazon-seller-refresh',
+        AMAZON_BROWSER_POLL_SECONDS: '900',
+        AMAZON_BROWSER_HEADED: windows ? 'true' : 'false',
+      },
     },
     ...publisherPlatforms.map((platform) => ({
       name: `marketplace-mirror-${platform}`,
