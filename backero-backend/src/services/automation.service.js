@@ -50,8 +50,16 @@ const asNumber = (value) => (typeof value === 'number' && Number.isFinite(value)
 const snapshotMetric = (snapshot, keys) => {
   const metrics = snapshot?.metrics || {};
   for (const key of keys) {
-    const value = asNumber(metrics[key]);
-    if (value !== null) return value;
+    // Snapshots can be created by the scheduled archive or by the API route.
+    // The route stores dotted source keys as `__` because Mongo Map fields do
+    // not allow dots, while the scheduled archive preserves the original
+    // dotted keys in a Mixed field. Read both formats so a real metric never
+    // becomes "unavailable" simply because it was archived through a
+    // different, otherwise valid, path.
+    for (const storedKey of [key, key.replace(/\./g, '__')]) {
+      const value = asNumber(metrics[storedKey]);
+      if (value !== null) return value;
+    }
   }
   return null;
 };
