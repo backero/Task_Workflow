@@ -83,6 +83,7 @@ import TeamManagement from './pages/management/TeamManagement';
 import EmployeeDetails from './pages/management/EmployeeDetails';
 import DepartmentAnalytics from './pages/management/DepartmentAnalytics';
 import TeamRewards from './pages/management/TeamRewards';
+import AutomationHealth from './pages/management/AutomationHealth';
 
 // Production
 import RecordUsage from './pages/production/RecordUsage';
@@ -250,6 +251,7 @@ export default function App() {
           <Route path="/management/employee-details" element={<PermissionRoute module="management"><EmployeeDetails /></PermissionRoute>} />
           <Route path="/management/departments" element={<PermissionRoute module="management"><DepartmentAnalytics /></PermissionRoute>} />
           <Route path="/management/team-rewards" element={<PermissionRoute module="management"><TeamRewards /></PermissionRoute>} />
+          <Route path="/management/automation-health" element={<PermissionRoute requiredRole="admin"><AutomationHealth /></PermissionRoute>} />
 
           {/* Workflow */}
           <Route path="/workflow" element={<WorkflowLanding />} />
