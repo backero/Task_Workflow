@@ -9,6 +9,7 @@ const MarketplaceDaily = require('../models/MarketplaceDaily');
 const MarketplacePlan = require('../models/MarketplacePlan');
 const MarketplacePlanProgress = require('../models/MarketplacePlanProgress');
 const MarketflowSnapshot = require('../models/MarketflowSnapshot');
+const MarketplaceSellerSnapshot = require('../models/MarketplaceSellerSnapshot');
 const Invoice = require('../models/Invoice');
 const TeamReward = require('../models/TeamReward');
 const Remainder = require('../models/Remainder');
@@ -42,6 +43,63 @@ const { TASK_STATUS, LEAD_STATUS, ROLES, ROLE_HIERARCHY, SOCKET_EVENTS, DEPARTME
 const logger = require('../utils/logger');
 
 let io;
+
+const MARKETPLACE_ORDER = ['amazon', 'flipkart', 'meesho', 'snapdeal'];
+const istDate = (date = new Date()) => date.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+const asNumber = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+const snapshotMetric = (snapshot, keys) => {
+  const metrics = snapshot?.metrics || {};
+  for (const key of keys) {
+    const value = asNumber(metrics[key]);
+    if (value !== null) return value;
+  }
+  return null;
+};
+const snapshotDataMetric = (snapshot, paths = []) => {
+  for (const path of paths) {
+    const value = path.split('.').reduce((current, key) => current?.[key], snapshot?.data);
+    const numeric = asNumber(value);
+    if (numeric !== null) return numeric;
+  }
+  return null;
+};
+const marketplaceKpis = (snapshot) => {
+  const keys = {
+    amazon: { orders: [['business_reports.units_ordered', 'orders.units_ordered_today'], ['platforms.amazon_in.orders', 'amazon_in.orders', 'orders.orders_today']], sales: [['business_reports.ordered_product_sales', 'sales.ordered_product_sales_today', 'sales.today_global_sales'], ['platforms.amazon_in.revenue', 'amazon_in.revenue', 'sales.today_global_sales']], impressions: [['ads.impressions', 'advertising.impressions'], ['platforms.amazon_in.impressions', 'amazon_in.impressions']], clicks: [['ads.clicks', 'advertising.clicks'], ['platforms.amazon_in.clicks', 'amazon_in.clicks']], ctr: [['ads.ctr', 'ads.ctr_pct', 'advertising.ctr'], ['platforms.amazon_in.ctr_pct', 'amazon_in.ctr_pct']], cvr: [['ads.cvr', 'ads.cvr_pct', 'business_reports.unit_session_percentage'], ['platforms.amazon_in.cvr_pct', 'amazon_in.cvr_pct']] },
+    flipkart: { orders: [['home.new_orders', 'home.units_today'], ['account_metrics.home.new_orders', 'account_metrics.home.units_today', 'account_metrics.business_health.units_7d']], sales: [['home.sales_today'], ['account_metrics.home.sales_today', 'account_metrics.business_health.sales_7d']], impressions: [['ads.views', 'ads.impressions'], ['account_metrics.home.impressions_latest', 'account_metrics.business_health.impressions_7d']], clicks: [['ads.clicks'], ['account_metrics.ads.clicks']], ctr: [['ads.ctr_pct', 'ads.ctr'], ['account_metrics.ads.ctr_pct']], cvr: [['ads.cvr_pct', 'ads.cvr'], ['account_metrics.ads.cvr_pct', 'account_metrics.business_health.conversion_7d_pct']] },
+    meesho: { orders: [['home.daily_orders'], ['account_metrics.home.daily_orders', 'kpis.orders_7d']], sales: [[], ['account_metrics.home.daily_sales', 'kpis.sales_7d']], impressions: [['home.daily_views'], ['account_metrics.home.daily_views', 'kpis.impressions_7d']], clicks: [[], ['account_metrics.home.daily_clicks', 'kpis.clicks_7d']], ctr: [[], ['kpis.ctr']], cvr: [[], ['kpis.conversion_pct_7d']] },
+    snapdeal: { orders: [['dashboard.orders_processed', 'dashboard.orders_booked'], ['week.orders', 'panel.orders_processed']], sales: [['dashboard.sales_completed'], ['week.revenue', 'panel.sales_completed']], impressions: [['ads.impressions'], ['week.impressions']], clicks: [['ads.clicks'], ['week.clicks']], ctr: [['ads.ctr'], ['week.ctr']], cvr: [['ads.cvr'], ['week.cvr']] },
+  }[snapshot?.platform] || {};
+  return Object.fromEntries(Object.entries(keys).map(([name, [metricKeys, dataPaths]]) => [name,
+    snapshotMetric(snapshot, metricKeys) ?? snapshotDataMetric(snapshot, dataPaths),
+  ]));
+};
+const formatMarketplaceLine = (snapshot) => {
+  const name = String(snapshot.platform || '').toUpperCase();
+  const kpis = marketplaceKpis(snapshot);
+  const fields = [
+    `Orders: ${kpis.orders === null ? 'unavailable' : kpis.orders.toLocaleString('en-IN')}`,
+    `Sales: ${kpis.sales === null ? 'unavailable' : `₹${Math.round(kpis.sales).toLocaleString('en-IN')}`}`,
+    `Impressions: ${kpis.impressions === null ? 'unavailable' : kpis.impressions.toLocaleString('en-IN')}`,
+    `Clicks: ${kpis.clicks === null ? 'unavailable' : kpis.clicks.toLocaleString('en-IN')}`,
+    `CTR: ${kpis.ctr === null ? 'unavailable' : `${kpis.ctr.toFixed(2)}%`}`,
+    `CVR: ${kpis.cvr === null ? 'unavailable' : `${kpis.cvr.toFixed(2)}%`}`,
+  ];
+  const state = snapshot.data?.status?.state;
+  return [
+    `• ${name}${state && state !== 'ok' ? ` (${state} capture)` : ''}`,
+    ...fields.map((field) => `  ${field}`),
+  ].join('\n');
+};
+const getTodayMarketplaceBrief = async (organizationId) => {
+  const rows = await MarketplaceSellerSnapshot.find({ organizationId, date: istDate() }).lean();
+  const byPlatform = new Map(rows.map((row) => [row.platform, row]));
+  return {
+    lines: MARKETPLACE_ORDER.map((platform) => byPlatform.get(platform)
+      ? formatMarketplaceLine(byPlatform.get(platform))
+      : `• ${platform.toUpperCase()}: no verified capture today`),
+  };
+};
 
 const startAutomationEngine = (socketIo) => {
   io = socketIo;
@@ -358,7 +416,14 @@ const runLongUnfollowedClientDigest = async () => {
       return `${index + 1}. ${client.name} — ${client.status || 'New Lead'} — ${days}d — ${owner}`;
     });
     const more = clients.length > 6 ? `\n+${clients.length - 6} more client(s)` : '';
-    const message = `${clients.length} active client(s) have had no follow-up for 5+ days.\n\n${clientLines.join('\n')}${more}\n\nOpen Sample Development and contact the client today.`;
+    const message = [
+      `Active clients needing follow-up (5+ days): ${clients.length}`,
+      '',
+      ...clientLines,
+      more,
+      '',
+      'Open Sample Development and contact the client today.',
+    ].filter((line, index, all) => line || (index > 0 && index < all.length - 1)).join('\n');
 
     await Promise.all(recipients.map((recipient) => createNotification({
       organizationId,
@@ -834,7 +899,7 @@ const runManagementActionBriefing = async (targetPhones = null) => {
   const orgs = await Organization.find({ isActive: true }).select('_id name');
 
   for (const org of orgs) {
-    const [newUncontacted, highPriorityIdle, overdueFollowUps, overdueTasks, lowStock, snapshots] = await Promise.all([
+    const [newUncontacted, highPriorityIdle, overdueFollowUps, overdueTasks, lowStock, marketplaceBrief] = await Promise.all([
       Lead.find({
         organizationId: org._id,
         createdAt: { $lt: oneDayAgo },
@@ -850,22 +915,8 @@ const runManagementActionBriefing = async (targetPhones = null) => {
       Lead.countDocuments({ organizationId: org._id, nextFollowUpAt: { $lt: now }, status: { $nin: [LEAD_STATUS.LOST, LEAD_STATUS.WON, LEAD_STATUS.DISPATCHED] } }),
       Task.countDocuments({ organizationId: org._id, dueDate: { $lt: now }, status: { $nin: ['Completed', 'Achieved', 'Cancelled'] } }),
       Product.countDocuments({ organizationId: org._id, isActive: true, $expr: { $lte: ['$currentStock', '$minStockLevel'] } }),
-      // Marketplace snapshots are currently written by platform collectors
-      // without an organization field. They are the single Backero account's
-      // latest values, so use the most recent snapshot per platform.
-      MarketflowSnapshot.find({}).sort({ syncedAt: -1 }).lean(),
+      getTodayMarketplaceBrief(org._id),
     ]);
-
-    const platformRows = [];
-    const seenPlatforms = new Set();
-    for (const snapshot of snapshots) {
-      if (seenPlatforms.has(snapshot.platform)) continue;
-      seenPlatforms.add(snapshot.platform);
-      const home = snapshot.data?.account_metrics?.home || snapshot.data?.kpis || {};
-      const orders = Number(home.orders_today ?? home.orders ?? home.orders_7d ?? 0) || 0;
-      const sales = Number(home.sales_today ?? home.revenue_today ?? home.revenue ?? 0) || 0;
-      platformRows.push(`${String(snapshot.platform || '').toUpperCase()}: ${orders} orders${sales ? ` / INR ${Math.round(sales).toLocaleString('en-IN')}` : ''}`);
-    }
 
     const sections = [
       `New leads awaiting first contact: ${newUncontacted.length}${newUncontacted.length ? ` (${newUncontacted.map((lead) => lead.name).join(', ')})` : ''}`,
@@ -873,7 +924,8 @@ const runManagementActionBriefing = async (targetPhones = null) => {
       `Follow-ups overdue: ${overdueFollowUps}`,
       `Tasks overdue: ${overdueTasks}`,
       `Low stock: ${lowStock}`,
-      `Marketplace: ${platformRows.length ? platformRows.join(' | ') : 'No fresh platform snapshot'}`,
+      'Marketplace — today\'s verified capture:',
+      ...marketplaceBrief.lines,
     ];
     const message = sections.join('\n');
 
@@ -901,7 +953,7 @@ const runManagementActionBriefing = async (targetPhones = null) => {
           type: 'system',
           priority: (overdueTasks || overdueFollowUps || highPriorityIdle.length) ? 'high' : 'medium',
           actionUrl: '/dashboard/founder',
-          channels: { inApp: true, whatsapp: true },
+          channels: { inApp: true, whatsapp: false },
         }, io);
       }
       const phone = recipient.whatsapp || recipient.phone;
@@ -976,6 +1028,7 @@ const runDailyReport = async (targetPhones = null) => {
       marketplacePlans,
       platformProgress,
       liveAutomationData,
+      marketplaceSnapshots,
       completedByEmployee,
       inProgressByEmployee,
       updatesByEmployee,
@@ -1064,6 +1117,9 @@ const runDailyReport = async (targetPhones = null) => {
         }
         return snapshots;
       })()),
+      // Daily seller snapshots are organization-bound and preserve the real
+      // capture date/metric basis. They are the only source for WhatsApp KPIs.
+      safe(MarketplaceSellerSnapshot.find({ organizationId: org._id, date: istDate() }).lean()),
       // Active product listings per platform
       safe(Product.aggregate([
         { $match: { organizationId: org._id, isActive: true, 'marketplaceListings.0': { $exists: true } } },
@@ -1198,7 +1254,7 @@ const runDailyReport = async (targetPhones = null) => {
       logger.error(`PDF generation failed: ${pdfErr.message}`);
     }
 
-    const platformRevenueBreakdown = Object.values(liveAutomationData || {})
+    const legacyPlatformRevenueBreakdown = Object.values(liveAutomationData || {})
       .map((p) => `${p.platform}: ₹${p.revenue} (${p.orders} orders)`)
       .join(' | ');
 
@@ -1206,15 +1262,24 @@ const runDailyReport = async (targetPhones = null) => {
       date: reportDate,
       ...(reportData.marketplaceToday || {}),
       platformSummaryLine: reportData.platformSummaryLine,
-      platformRevenueBreakdown: platformRevenueBreakdown || 'No live data',
+      platformRevenueBreakdown: legacyPlatformRevenueBreakdown || 'No live data',
     };
-    const marketplaceOrders = Object.values(liveAutomationData || {}).reduce((total, platform) => total + (Number(platform.orders) || 0), 0);
+    const snapshotsByPlatform = new Map((marketplaceSnapshots || []).map((snapshot) => [snapshot.platform, snapshot]));
+    const marketplaceLines = MARKETPLACE_ORDER.map((platform) => {
+      const snapshot = snapshotsByPlatform.get(platform);
+      return snapshot
+        ? formatMarketplaceLine(snapshot)
+        : `• ${platform.toUpperCase()}: no verified capture today`;
+    });
+    const platformRevenueBreakdown = marketplaceLines.join('\n');
     const dailyLeadershipSummary = [
-      `Tasks: ${reportData.tasksCompleted} done, ${reportData.tasksInProgress} active, ${reportData.tasksOverdue} overdue`,
-      `Marketplace: INR ${(reportData.marketplaceToday?.totalSales || 0).toLocaleString('en-IN')} sales, ${marketplaceOrders} orders, CTR ${(reportData.marketplaceToday?.ctr || 0).toFixed(2)}%, CVR ${(reportData.marketplaceToday?.cvr || 0).toFixed(2)}%`,
-      `Leads: ${reportData.newLeadsToday} new, ${reportData.leadsUpdatedToday} updated, ${reportData.activeLeads} active, ${reportData.overdueLeadFollowUps} follow-ups overdue, ${reportData.staleLeadsFiveDays} stale 5+d`,
-      `Operations: ${reportData.lowStockCount} low-stock, ${reportData.activeProductionOrders} in production`,
-    ].join(' | ');
+      `Tasks: ${reportData.tasksCompleted} completed | ${reportData.tasksInProgress} active | ${reportData.tasksOverdue} overdue`,
+      `Leads: ${reportData.newLeadsToday} new | ${reportData.leadsUpdatedToday} updated | ${reportData.activeLeads} active`,
+      `Follow-ups: ${reportData.overdueLeadFollowUps} overdue | ${reportData.staleLeadsFiveDays} stale (5+ days)`,
+      `Operations: ${reportData.lowStockCount} low stock | ${reportData.activeProductionOrders} in production`,
+      'Marketplace — today\'s verified capture:',
+      ...marketplaceLines,
+    ].join('\n');
 
     if (targetPhones && targetPhones.length > 0) {
       for (const phone of targetPhones) {
@@ -1239,7 +1304,9 @@ const runDailyReport = async (targetPhones = null) => {
           type: 'system',
           priority: (tasksOverdue || 0) > 5 ? 'high' : 'medium',
           actionUrl: '/dashboard/founder',
-          channels: { inApp: true, whatsapp: true },
+          // The complete WhatsApp digest is sent explicitly below. Prevent the
+          // in-app notification helper from generating a duplicate message.
+          channels: { inApp: true, whatsapp: false },
         }, io);
 
         const adminPhone = admin.whatsapp || admin.phone;
