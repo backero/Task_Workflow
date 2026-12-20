@@ -245,7 +245,10 @@ exports.createTask = asyncHandler(async (req, res) => {
       priority: priority === 'critical' || priority === 'urgent' ? 'high' : 'medium',
       actionUrl: `/tasks/${task._id}`,
       reference: { model: 'Task', id: task._id },
-      channels: { inApp: true, whatsapp: true },
+      // sendTaskAssigned below delivers the richer WhatsApp message. Keep a
+      // single WhatsApp notification per assignment while retaining the bell
+      // notification in the application.
+      channels: { inApp: true, whatsapp: false },
     }, io);
 
     // Fetch assignee for WA and email
