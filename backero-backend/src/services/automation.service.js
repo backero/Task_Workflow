@@ -263,7 +263,10 @@ const runOverdueTaskCheck = async () => {
         type: 'task', priority: 'high',
         actionUrl: `/tasks/${task._id}`,
         reference: { model: 'Task', id: task._id },
-        channels: { inApp: true, whatsapp: true },
+        // The detailed overdue WhatsApp is sent directly below. Keep the
+        // in-app notification here, but avoid delivering a second generic
+        // WhatsApp for the same overdue event.
+        channels: { inApp: true, whatsapp: false },
       }, io);
 
       // Direct WhatsApp to employee
@@ -286,7 +289,8 @@ const runOverdueTaskCheck = async () => {
         type: 'escalation', priority: 'high',
         actionUrl: `/tasks/${task._id}`,
         reference: { model: 'Task', id: task._id },
-        channels: { inApp: true, whatsapp: true },
+        // sendTaskOverdueManager below is the single WhatsApp delivery.
+        channels: { inApp: true, whatsapp: false },
       }, io);
 
       // Direct WhatsApp to manager
@@ -368,7 +372,9 @@ const escalateToFounders = async (task, employeeName = 'Team member', excludeId 
       type: 'escalation', priority: 'high',
       actionUrl: `/tasks/${task._id}`,
       reference: { model: 'Task', id: task._id },
-      channels: { inApp: true, whatsapp: true },
+      // A detailed manager alert is sent directly below. Do not duplicate it
+      // with the notification service's generic WhatsApp message.
+      channels: { inApp: true, whatsapp: false },
     }, io);
 
     // Direct WhatsApp to admin
