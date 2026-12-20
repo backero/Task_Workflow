@@ -1550,4 +1550,12 @@ const runAdminRemindersCheck = async () => {
   }
 };
 
-module.exports = { startAutomationEngine, runOverdueTaskCheck, runTaskUpdateSlaCheck, runWeeklyStockDigest, runMonthlyStockDigest, runOverdueInvoiceCheck, runDailyReport, runManagementActionBriefing, runOverdueFollowUpCheck, runStaleLedCheck, runLongUnfollowedClientDigest, runWeeklyTeamRewardCheck, runAdminRemindersCheck, runReorderReminderCheck, runRemainderCheck };
+module.exports = {
+  startAutomationEngine, runOverdueTaskCheck, runTaskUpdateSlaCheck, runWeeklyStockDigest, runMonthlyStockDigest,
+  runOverdueInvoiceCheck, runDailyReport, runManagementActionBriefing, runOverdueFollowUpCheck, runStaleLedCheck,
+  runLongUnfollowedClientDigest, runWeeklyTeamRewardCheck, runAdminRemindersCheck, runReorderReminderCheck,
+  runRemainderCheck,
+  // Kept explicit so the report's real-data formatting can be protected by
+  // unit tests without exposing it through an HTTP endpoint.
+  __testOnly: { marketplaceKpis, formatMarketplaceLine },
+};
