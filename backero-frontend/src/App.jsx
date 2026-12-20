@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ConfigProvider } from 'antd';
 import { useAuthStore } from './store/useAuthStore';
@@ -71,7 +71,7 @@ import FinanceReports from './pages/finance/FinanceReports';
 import MarketingDept from './pages/departments/Marketing';
 import SocialApprovals from './pages/marketing/SocialApprovals';
 import SocialAutomation from './pages/marketing/SocialAutomation';
-import MarketplaceDept from './pages/departments/Marketplace';
+const MarketplaceDept = lazy(() => import('./pages/departments/Marketplace'));
 import SalesDept from './pages/departments/Sales';
 import RnDDept from './pages/departments/RnD';
 import OperationsDept from './pages/departments/Operations';
@@ -104,15 +104,15 @@ import OperationsAgent from './pages/operations/OperationsAgent';
 import WhatsAppOperationsCopilot from './pages/operations/WhatsAppOperationsCopilot';
 
 // Marketplace Dashboard pages
-import UnifiedDashboard from './pages/UnifiedDashboard';
-import FlipkartSellerHub from './pages/FlipkartSellerHub';
-import MeeshoSellerHub from './pages/MeeshoSellerHub';
-import SnapdealSellerHub from './pages/SnapdealSellerHub';
-import Alerts from './pages/Alerts';
-import Analytics from './pages/Analytics';
-import Trends from './pages/Trends';
-import AccountReturns from './pages/AccountReturns';
-import MarketplaceActionCenter from './pages/MarketplaceActionCenter';
+const UnifiedDashboard = lazy(() => import('./pages/UnifiedDashboard'));
+const FlipkartSellerHub = lazy(() => import('./pages/FlipkartSellerHub'));
+const MeeshoSellerHub = lazy(() => import('./pages/MeeshoSellerHub'));
+const SnapdealSellerHub = lazy(() => import('./pages/SnapdealSellerHub'));
+const Alerts = lazy(() => import('./pages/Alerts'));
+const Analytics = lazy(() => import('./pages/Analytics'));
+const Trends = lazy(() => import('./pages/Trends'));
+const AccountReturns = lazy(() => import('./pages/AccountReturns'));
+const MarketplaceActionCenter = lazy(() => import('./pages/MarketplaceActionCenter'));
 
 // Meesho/Snapdeal/Flipkart per-platform pages reuse the Marketplace Hub components
 // (UnifiedDashboard/Alerts/Analytics/Trends/AccountReturns) scoped via the URL's first
@@ -135,7 +135,7 @@ import JioMartAlerts from './platforms/jiomart/Alerts';
 import JioMartOverview from './platforms/jiomart/Overview';
 
 // Platform pages - Amazon
-import AmazonSellerHub from './pages/AmazonSellerHub';
+const AmazonSellerHub = lazy(() => import('./pages/AmazonSellerHub'));
 
 const SmartDashboard = () => {
   const { user } = useAuthStore();
@@ -144,6 +144,12 @@ const SmartDashboard = () => {
   if (['manager', 'team_lead'].includes(role)) return <ManagerDashboard />;
   return <EmployeeDashboard />;
 };
+
+const LazyPage = ({ Component }) => (
+  <Suspense fallback={<div className="min-h-[240px] grid place-items-center text-sm text-gray-500">Loading page…</div>}>
+    <Component />
+  </Suspense>
+);
 
 export default function App() {
   const { user, token } = useAuthStore();
@@ -232,7 +238,7 @@ export default function App() {
           <Route path="/departments/marketing" element={<PermissionRoute module="dept.marketing"><MarketingDept /></PermissionRoute>} />
           <Route path="/marketing/social-approvals" element={<PermissionRoute module="dept.marketing"><SocialApprovals /></PermissionRoute>} />
           <Route path="/marketing/automation" element={<PermissionRoute module="dept.marketing"><SocialAutomation /></PermissionRoute>} />
-          <Route path="/departments/marketplace" element={<PermissionRoute module="dept.marketplace"><MarketplaceDept /></PermissionRoute>} />
+          <Route path="/departments/marketplace" element={<PermissionRoute module="dept.marketplace"><LazyPage Component={MarketplaceDept} /></PermissionRoute>} />
           <Route path="/departments/sales" element={<PermissionRoute module="dept.sales"><SalesDept /></PermissionRoute>} />
           <Route path="/departments/rnd" element={<PermissionRoute module="dept.rnd"><RnDDept /></PermissionRoute>} />
           <Route path="/departments/operations" element={<PermissionRoute module="dept.operations"><OperationsDept /></PermissionRoute>} />
@@ -276,33 +282,33 @@ export default function App() {
           <Route path="/check-in" element={<CheckInPage />} />
 
           {/* Marketplace Dashboard Hub */}
-          <Route path="/marketplace/unified" element={<UnifiedDashboard />} />
-          <Route path="/marketplace/alerts" element={<Alerts />} />
-          <Route path="/marketplace/analytics" element={<Analytics />} />
-          <Route path="/marketplace/trends" element={<Trends />} />
-          <Route path="/marketplace/account-returns" element={<AccountReturns />} />
-          <Route path="/marketplace/action-center" element={<MarketplaceActionCenter />} />
+          <Route path="/marketplace/unified" element={<LazyPage Component={UnifiedDashboard} />} />
+          <Route path="/marketplace/alerts" element={<LazyPage Component={Alerts} />} />
+          <Route path="/marketplace/analytics" element={<LazyPage Component={Analytics} />} />
+          <Route path="/marketplace/trends" element={<LazyPage Component={Trends} />} />
+          <Route path="/marketplace/account-returns" element={<LazyPage Component={AccountReturns} />} />
+          <Route path="/marketplace/action-center" element={<LazyPage Component={MarketplaceActionCenter} />} />
 
           {/* Meesho — scoped views of the same Marketplace Hub pages (platformFromPath) */}
-          <Route path="/meesho/overview" element={<MeeshoSellerHub />} />
-          <Route path="/meesho/account-returns" element={<AccountReturns />} />
-          <Route path="/meesho/analytics" element={<Analytics />} />
-          <Route path="/meesho/trends" element={<Trends />} />
-          <Route path="/meesho/alerts" element={<Alerts />} />
+          <Route path="/meesho/overview" element={<LazyPage Component={MeeshoSellerHub} />} />
+          <Route path="/meesho/account-returns" element={<LazyPage Component={AccountReturns} />} />
+          <Route path="/meesho/analytics" element={<LazyPage Component={Analytics} />} />
+          <Route path="/meesho/trends" element={<LazyPage Component={Trends} />} />
+          <Route path="/meesho/alerts" element={<LazyPage Component={Alerts} />} />
 
           {/* Snapdeal */}
-          <Route path="/snapdeal/overview" element={<SnapdealSellerHub />} />
-          <Route path="/snapdeal/account-returns" element={<AccountReturns />} />
-          <Route path="/snapdeal/analytics" element={<Analytics />} />
-          <Route path="/snapdeal/trends" element={<Trends />} />
-          <Route path="/snapdeal/alerts" element={<Alerts />} />
+          <Route path="/snapdeal/overview" element={<LazyPage Component={SnapdealSellerHub} />} />
+          <Route path="/snapdeal/account-returns" element={<LazyPage Component={AccountReturns} />} />
+          <Route path="/snapdeal/analytics" element={<LazyPage Component={Analytics} />} />
+          <Route path="/snapdeal/trends" element={<LazyPage Component={Trends} />} />
+          <Route path="/snapdeal/alerts" element={<LazyPage Component={Alerts} />} />
 
           {/* Flipkart */}
-          <Route path="/flipkart/overview" element={<FlipkartSellerHub />} />
-          <Route path="/flipkart/account-returns" element={<AccountReturns />} />
-          <Route path="/flipkart/analytics" element={<Analytics />} />
-          <Route path="/flipkart/trends" element={<Trends />} />
-          <Route path="/flipkart/alerts" element={<Alerts />} />
+          <Route path="/flipkart/overview" element={<LazyPage Component={FlipkartSellerHub} />} />
+          <Route path="/flipkart/account-returns" element={<LazyPage Component={AccountReturns} />} />
+          <Route path="/flipkart/analytics" element={<LazyPage Component={Analytics} />} />
+          <Route path="/flipkart/trends" element={<LazyPage Component={Trends} />} />
+          <Route path="/flipkart/alerts" element={<LazyPage Component={Alerts} />} />
 
           {/* Myntra */}
           <Route path="/myntra/overview" element={<MyntraOverview />} />
@@ -319,7 +325,7 @@ export default function App() {
           <Route path="/jiomart/alerts" element={<JioMartAlerts />} />
 
           {/* Amazon */}
-          <Route path="/amazon/overview" element={<AmazonSellerHub />} />
+          <Route path="/amazon/overview" element={<LazyPage Component={AmazonSellerHub} />} />
         </Route>
 
         {/* workflow-v2 retired and removed: its Tasks-board/my-tasks/approvals
