@@ -76,6 +76,10 @@ const leadSchema = new mongoose.Schema({
   utmMedium: { type: String },
 
   // Timeline
+  // Customer-originated activity is tracked separately from staff outreach.
+  // `lastContactedAt` drives SLA/follow-up alerts and must only represent a
+  // Backero team member actually contacting the lead.
+  lastInboundAt: { type: Date },
   lastContactedAt: { type: Date },
   nextFollowUpAt: { type: Date, index: true },
   convertedAt: { type: Date },

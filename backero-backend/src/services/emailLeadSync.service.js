@@ -94,7 +94,10 @@ async function syncEmailLeadsForOrg(organization, io, { manual = false } = {}) {
     let lead = await Lead.findOne({ organizationId: organization._id, email: from })
       || (extractedPhone ? await findLeadByPhone(organization._id, extractedPhone) : null);
     if (lead) {
-      lead.communicationLogs.push(log); lead.lastContactedAt = happenedAt; await lead.save();
+      // A customer email is valuable activity, but it is not a CRO follow-up.
+      // Do not update lastContactedAt here: doing so makes an untouched lead
+      // disappear from first-contact and overdue-follow-up monitoring.
+      lead.communicationLogs.push(log); lead.lastInboundAt = happenedAt; await lead.save();
       await addEmailQuestion({ organization, lead, subject, body, from: fromHeader, messageId: item.id, happenedAt });
       updated++; continue;
     }
@@ -105,7 +108,7 @@ async function syncEmailLeadsForOrg(organization, io, { manual = false } = {}) {
       name: displayName(fromHeader) || from.split('@')[0], email: from, phone,
       source: LEAD_SOURCES.EMAIL, sourceDetails: `Gmail: ${subject.slice(0, 180)}`,
       status: LEAD_STATUS.NEW, assignedTo: assignee?._id, assignedBy: assignee ? organization.createdBy : undefined,
-      assignedAt: assignee ? new Date() : undefined, communicationLogs: [log], lastContactedAt: happenedAt,
+      assignedAt: assignee ? new Date() : undefined, communicationLogs: [log], lastInboundAt: happenedAt,
     });
     await addEmailQuestion({ organization, lead, subject, body, from: fromHeader, messageId: item.id, happenedAt });
     // A qualified email lead needs cross-functional visibility immediately:
