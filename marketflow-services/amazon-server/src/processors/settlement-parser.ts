@@ -79,7 +79,9 @@ export function calculateProfitabilityMetrics(marketplaces: string[] = ['amazon_
 
       const metrics = sqlite.prepare(`
         SELECT
-          COUNT(DISTINCT order_id) as units_sold,
+          -- fact_order uses its primary-key id as the marketplace order id.
+          -- Older versions referenced a non-existent order_id column.
+          COUNT(DISTINCT id) as units_sold,
           SUM(order_price - COALESCE(discount_amount, 0)) as gross_revenue,
           SUM(COALESCE(referral_fee, 0) + COALESCE(platform_fee, 0) + COALESCE(fulfillment_fee, 0) + COALESCE(other_fees, 0)) as total_fees,
           SUM(COALESCE(ad_spend, 0)) as total_ad_spend,

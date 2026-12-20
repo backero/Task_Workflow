@@ -9,7 +9,9 @@ export function calculateMeeshoRegionalMetrics() {
   let calculated = 0
 
   for (const period of periods) {
-    const dateFunc = period === 'daily' ? "DATE(now)" : period === 'weekly' ? "DATE(now, '-7 days')" : "DATE(now, '-30 days')"
+    // SQLite treats an unquoted `now` as a column name.  Use its documented
+    // date-time literal so daily, weekly and monthly analytics can run.
+    const dateFunc = period === 'daily' ? "DATE('now')" : period === 'weekly' ? "DATE('now', '-7 days')" : "DATE('now', '-30 days')"
 
     const regions = sqlite.prepare(`
       SELECT
