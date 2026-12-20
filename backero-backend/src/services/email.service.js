@@ -17,6 +17,10 @@ const getTransporter = () => {
     port: parseInt(SMTP_PORT || '587', 10),
     secure: SMTP_PORT === '465',
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    // Backero sends generated HTML only. Never permit a future caller's mail
+    // payload to make Nodemailer read a server file or fetch an arbitrary URL.
+    disableFileAccess: true,
+    disableUrlAccess: true,
   });
 
   return _transporter;
