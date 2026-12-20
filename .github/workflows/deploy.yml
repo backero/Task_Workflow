@@ -16,7 +16,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          # Mongoose 9 requires Node 20.19+; pin the current LTS so a stale
+          # generic Node 20 runner cannot fail npm ci before checks/deployment.
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: backero-backend/package-lock.json
 
@@ -40,7 +42,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: "npm"
           cache-dependency-path: backero-frontend/package-lock.json
 
