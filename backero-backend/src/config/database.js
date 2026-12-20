@@ -7,8 +7,6 @@ const MAX_RETRIES = 12; // 1 minute total
 const connectDB = async (attempt = 1) => {
   try {
     const conn = await mongoose.connect(process.env.MONGODB_URI, {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
       serverSelectionTimeoutMS: 10000,
       connectTimeoutMS: 10000,
       // Without this, reads can intermittently hit a lagging secondary in the Atlas
