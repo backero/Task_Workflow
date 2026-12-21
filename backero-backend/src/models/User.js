@@ -59,10 +59,9 @@ userSchema.index({ organizationId: 1, role: 1 });
 userSchema.index({ phone: 1 });
 
 // Hash password before save
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
+userSchema.pre('save', async function () {
+  if (!this.isModified('password')) return;
   this.password = await bcrypt.hash(this.password, 12);
-  next();
 });
 
 // Keep attendance/payroll/employee module permissions in sync with
@@ -73,14 +72,13 @@ userSchema.pre('save', async function (next) {
 // the findOneAndUpdate hook below for the PUT/PATCH /api/users routes,
 // which all persist via Model.findOneAndUpdate/findByIdAndUpdate and never
 // trigger 'save' middleware.
-userSchema.pre('save', function (next) {
-  if (!this.isModified('department') && !this.isNew) return next();
+userSchema.pre('save', function () {
+  if (!this.isModified('department') && !this.isNew) return;
   const isHR = (this.department || '').trim().toUpperCase() === DEPARTMENTS.HR;
   const current = this.permissions || [];
   this.permissions = isHR
     ? Array.from(new Set([...current, ...HR_AUTO_GRANT_PERMISSIONS]))
     : current.filter((p) => !HR_AUTO_GRANT_PERMISSIONS.includes(p));
-  next();
 });
 
 userSchema.pre('findOneAndUpdate', async function () {

@@ -334,13 +334,12 @@ const leadSchema = new mongoose.Schema({
   updatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 }, { timestamps: true });
 
-leadSchema.pre('validate', function normalizeContactKeys(next) {
+leadSchema.pre('validate', function normalizeContactKeys() {
   const keys = [this.phone, this.phone2, this.whatsapp]
     .map((value) => String(value || '').replace(/\D/g, ''))
     .filter((digits) => digits.length >= 10)
     .map((digits) => digits.slice(-10));
   this.contactKeys = [...new Set(keys)];
-  next();
 });
 
 leadSchema.index({ organizationId: 1, status: 1, assignedTo: 1 });

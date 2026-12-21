@@ -200,13 +200,12 @@ taskSchema.index({ organizationId: 1, department: 1, platform: 1 });
 const TERMINAL_STATUSES = ['Completed', 'Achieved', 'Cancelled'];
 
 // Auto-set isOverdue on save — always clear it for terminal statuses
-taskSchema.pre('save', function (next) {
+taskSchema.pre('save', function () {
   if (TERMINAL_STATUSES.includes(this.status)) {
     this.isOverdue = false;
   } else if (this.dueDate) {
     this.isOverdue = new Date() > this.dueDate;
   }
-  next();
 });
 
 // Always compute isOverdue live in API responses so stale DB value never misleads clients
