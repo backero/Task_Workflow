@@ -99,6 +99,24 @@ const formatMarketplaceLine = (snapshot) => {
     ...fields.map((field) => `  ${field}`),
   ].join('\n');
 };
+
+// Meta template variables cannot safely contain line breaks. Instead of
+// flattening an entire business briefing into one unreadable paragraph, send
+// one short card per decision area (and one per marketplace). This keeps the
+// notification readable without requiring a manual message from the user.
+const phoneKey = (phone) => String(phone || '').replace(/\D/g, '');
+
+const sendBriefingCards = async (phone, heading, sections) => {
+  for (const section of sections) {
+    const delivered = await sendGenericAlert(phone, {
+      title: `${heading} — ${section.heading}`,
+      message: section.message,
+      actionUrl: '/dashboard/founder',
+    });
+    if (!delivered) logger.warn(`[Briefing] WhatsApp delivery failed for ${section.heading}`);
+  }
+};
+
 const getTodayMarketplaceBrief = async (organizationId) => {
   const rows = await MarketplaceSellerSnapshot.find({ organizationId, date: istDate() }).lean();
   const byPlatform = new Map(rows.map((row) => [row.platform, row]));
@@ -942,6 +960,18 @@ const runManagementActionBriefing = async (targetPhones = null) => {
       ...marketplaceBrief.lines,
     ];
     const message = sections.join('\n');
+    const briefingCards = [
+      { heading: 'Tasks', message: `Overdue tasks: ${overdueTasks}. Review the owner update and due time.` },
+      {
+        heading: 'Leads & follow-ups',
+        message: `New leads awaiting first contact: ${newUncontacted.length}${newUncontacted.length ? ` (${newUncontacted.map((lead) => lead.name).join(', ')})` : ''} • High-priority idle: ${highPriorityIdle.length}${highPriorityIdle.length ? ` (${highPriorityIdle.map((lead) => lead.name).join(', ')})` : ''} • Follow-ups overdue: ${overdueFollowUps}`,
+      },
+      { heading: 'Operations', message: `Low-stock items: ${lowStock}. Plan replenishment or production where required.` },
+      ...marketplaceBrief.lines.map((line) => ({
+        heading: line.split('\n')[0].replace(/^[^A-Z0-9]+/, '') || 'Marketplace',
+        message: line,
+      })),
+    ];
 
     let recipients;
     if (targetPhones?.length) {
@@ -957,6 +987,7 @@ const runManagementActionBriefing = async (targetPhones = null) => {
       }).select('_id phone whatsapp settings').lean();
     }
 
+    const notifiedNumbers = new Set();
     await Promise.all(recipients.map(async (recipient) => {
       if (recipient._id) {
         await createNotification({
@@ -971,8 +1002,10 @@ const runManagementActionBriefing = async (targetPhones = null) => {
         }, io);
       }
       const phone = recipient.whatsapp || recipient.phone;
-      if (phone && recipient.settings?.notifications?.whatsapp !== false) {
-        await sendGenericAlert(phone, { title: 'Daily Management Briefing', message, actionUrl: '/dashboard/founder' }).catch(() => {});
+      const numberKey = phoneKey(phone);
+      if (phone && numberKey && !notifiedNumbers.has(numberKey) && recipient.settings?.notifications?.whatsapp !== false) {
+        notifiedNumbers.add(numberKey);
+        await sendBriefingCards(phone, 'Daily Management Briefing', briefingCards);
       }
     }));
   }
@@ -1295,9 +1328,32 @@ const runDailyReport = async (targetPhones = null) => {
       ...marketplaceLines,
     ].join('\n');
 
+    const dailyLeadershipCards = [
+      {
+        heading: 'Tasks',
+        message: `Completed: ${reportData.tasksCompleted} • Active: ${reportData.tasksInProgress} • Overdue: ${reportData.tasksOverdue}`,
+      },
+      {
+        heading: 'Leads & follow-ups',
+        message: `New: ${reportData.newLeadsToday} • Updated: ${reportData.leadsUpdatedToday} • Active: ${reportData.activeLeads} • Follow-ups overdue: ${reportData.overdueLeadFollowUps} • Stale 5+ days: ${reportData.staleLeadsFiveDays}`,
+      },
+      {
+        heading: 'Operations',
+        message: `Low stock: ${reportData.lowStockCount} • In production: ${reportData.activeProductionOrders}`,
+      },
+      ...marketplaceLines.map((line) => ({
+        heading: line.split('\n')[0].replace(/^[^A-Z0-9]+/, '') || 'Marketplace',
+        message: line,
+      })),
+    ];
+
     if (targetPhones && targetPhones.length > 0) {
+      const targetPhoneKeys = new Set();
       for (const phone of targetPhones) {
-        await sendGenericAlert(phone, { title: `Daily Leadership Digest — ${reportDate}`, message: dailyLeadershipSummary, actionUrl: '/dashboard/founder' }).catch((err) => logger.error(`[DailyReport] digest send failed for +${phone}: ${err.message}`));
+        const key = phoneKey(phone);
+        if (!key || targetPhoneKeys.has(key)) continue;
+        targetPhoneKeys.add(key);
+        await sendBriefingCards(phone, `Daily Leadership Digest ${reportDate}`, dailyLeadershipCards);
         if (pdfResult) await sendDailyReportPDF(phone, pdfResult.buffer, pdfResult.fileName, reportDate).catch((err) => logger.error(`[DailyReport] PDF send failed for +${phone}: ${err.message}`));
       }
     } else {
@@ -1309,6 +1365,7 @@ const runDailyReport = async (targetPhones = null) => {
 
       const summaryMsg = `Daily Report: ${tasksCompleted || 0} completed, ${tasksOverdue || 0} overdue, ₹${(reportData.incomeToday || 0).toLocaleString('en-IN')} income today.`;
 
+      const deliveredReportNumbers = new Set();
       for (const admin of admins) {
         await createNotification({
           organizationId: org._id,
@@ -1324,8 +1381,10 @@ const runDailyReport = async (targetPhones = null) => {
         }, io);
 
         const adminPhone = admin.whatsapp || admin.phone;
-        if (adminPhone) {
-          await sendGenericAlert(adminPhone, { title: `Daily Leadership Digest — ${reportDate}`, message: dailyLeadershipSummary, actionUrl: '/dashboard/founder' }).catch((err) => logger.error(`[DailyReport] digest send failed for +${adminPhone}: ${err.message}`));
+        const adminPhoneKey = phoneKey(adminPhone);
+        if (adminPhone && adminPhoneKey && !deliveredReportNumbers.has(adminPhoneKey)) {
+          deliveredReportNumbers.add(adminPhoneKey);
+          await sendBriefingCards(adminPhone, `Daily Leadership Digest ${reportDate}`, dailyLeadershipCards);
           if (pdfResult) await sendDailyReportPDF(adminPhone, pdfResult.buffer, pdfResult.fileName, reportDate).catch((err) => logger.error(`[DailyReport] PDF send failed for +${adminPhone}: ${err.message}`));
         }
       }
