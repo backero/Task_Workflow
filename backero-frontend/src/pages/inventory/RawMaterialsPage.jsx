@@ -411,10 +411,16 @@ export default function RawMaterialsPage() {
   function closeForm() { setShowForm(false); setEditMat(null); setImagePreview(null); setInlineBatches([]); }
 
   function saveMat() {
-    if (!form.name || !form.category || !form.unit || !form.unitPrice) {
-      toast.error('Please fill all required fields'); return;
+    const cost = form.unitPrice === '' || form.unitPrice === null ? 0 : Number(form.unitPrice);
+    if (!form.name.trim() || !form.category.trim() || !form.unit) {
+      toast.error('Product name, category and unit are required'); return;
     }
-    const payload = { ...form, image: imagePreview, batches: editMat ? inlineBatches : undefined };
+    if (!Number.isFinite(cost) || cost < 0) {
+      toast.error('Unit price must be zero or a valid positive amount'); return;
+    }
+    // A purchase price is often not known when production first creates the
+    // material. Let them save it at ₹0 and update the batch price later.
+    const payload = { ...form, unitPrice: cost, image: imagePreview, batches: editMat ? inlineBatches : undefined };
     if (!editMat && form.initialStock > 0) {
       payload.batches = [{ batchId: genBatchId(), quantity: parseFloat(form.initialStock), price: parseFloat(form.unitPrice), batchNumber: form.initialBatchNumber || `LOT-${form.code}`, expiryDate: form.initialExpiry || null, receivedDate: new Date().toISOString().split('T')[0], notes: 'Initial stock' }];
     }
@@ -843,7 +849,7 @@ export default function RawMaterialsPage() {
 
           <Row gutter={12}>
             <Field label="Unit" required span={8}><Select value={form.unit} onChange={v => setF('unit', v)} style={{ width: '100%' }} options={UNITS.map(u => ({ label: u, value: u }))} /></Field>
-            <Field label="Unit Price (₹)" required span={8}><Input type="number" value={form.unitPrice} onChange={e => setF('unitPrice', e.target.value)} step="0.01" min="0" /></Field>
+            <Field label="Unit Price (₹)" span={8}><Input type="number" value={form.unitPrice} onChange={e => setF('unitPrice', e.target.value)} step="0.01" min="0" placeholder="Can be added later" /></Field>
             <Field label="GST Rate (%)" span={8}><Select value={form.gstRate} onChange={v => setF('gstRate', v)} style={{ width: '100%' }} options={[0,5,12,18,28].map(r => ({ label: `${r}`, value: r }))} /></Field>
           </Row>
 

@@ -311,6 +311,15 @@ exports.createRawMaterial = asyncHandler(async (req, res) => {
     qcChecker, qcNumber, refCheckNumber, qcPassed, qcNotes } = req.body;
 
   const trimmedName = (name || '').trim();
+  const trimmedCategory = String(category || '').trim();
+  const trimmedUnit = String(unit || '').trim();
+  if (!trimmedName || !trimmedCategory || !trimmedUnit) {
+    return sendError(res, 'Name, category and unit are required to create a raw material.', 400);
+  }
+  const parsedCostPrice = costPrice === '' || costPrice === null || costPrice === undefined ? 0 : Number(costPrice);
+  if (!Number.isFinite(parsedCostPrice) || parsedCostPrice < 0) {
+    return sendError(res, 'Unit price must be zero or a valid positive amount.', 400);
+  }
   const escaped = trimmedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const existing = trimmedName && await Product.findOne({
     organizationId: req.user.organizationId,
@@ -338,8 +347,8 @@ exports.createRawMaterial = asyncHandler(async (req, res) => {
 
   const product = await Product.create({
     organizationId: req.user.organizationId,
-    name, hsnCode, category, supplier, warehouseLocation, unit,
-    costPrice: parseFloat(costPrice) || 0,
+    name: trimmedName, hsnCode, category: trimmedCategory, supplier, warehouseLocation, unit: trimmedUnit,
+    costPrice: parsedCostPrice,
     gstRate: parseInt(gstRate) || 0,
     currentStock: batches.reduce((s, b) => s + b.quantity, 0),
     enableMinStock: enableMinStock !== false,
