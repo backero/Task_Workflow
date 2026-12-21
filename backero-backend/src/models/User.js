@@ -83,7 +83,7 @@ userSchema.pre('save', function (next) {
   next();
 });
 
-userSchema.pre('findOneAndUpdate', async function (next) {
+userSchema.pre('findOneAndUpdate', async function () {
   const update = this.getUpdate() || {};
   // Mongoose's timestamps plugin injects its own partial `$set`/
   // `$setOnInsert` alongside whatever flat top-level fields the route
@@ -91,7 +91,7 @@ userSchema.pre('findOneAndUpdate', async function (next) {
   // both must be checked, and the result is always normalized back into
   // `$set` (safe regardless of which form the caller used).
   const department = update.department !== undefined ? update.department : update.$set?.department;
-  if (department === undefined) return next();
+  if (department === undefined) return;
 
   const explicitPermissions = update.permissions !== undefined
     ? update.permissions
@@ -108,7 +108,6 @@ userSchema.pre('findOneAndUpdate', async function (next) {
   delete update.permissions;
   update.$set = { ...(update.$set || {}), permissions: nextPermissions };
   this.setUpdate(update);
-  next();
 });
 
 userSchema.methods.matchPassword = async function (candidatePassword) {
