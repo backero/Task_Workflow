@@ -673,8 +673,10 @@ const numberMetric = (snapshot, candidates = []) => {
 
 const istWeekStart = (value) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return null;
-  const start = new Date(`${value}T00:00:00+05:30`);
-  if (Number.isNaN(start.getTime()) || start.getUTCDay() !== 0) return null; // Monday in IST is Sunday UTC.
+  // Noon IST keeps the weekday unambiguous when JavaScript evaluates the
+  // date in UTC (IST midnight Monday is still Sunday UTC).
+  const start = new Date(`${value}T12:00:00+05:30`);
+  if (Number.isNaN(start.getTime()) || start.getUTCDay() !== 1) return null;
   return String(value);
 };
 
@@ -687,14 +689,14 @@ const istYmd = (date = new Date()) => {
 };
 
 const addIstDays = (date, days) => {
-  const point = new Date(`${date}T00:00:00+05:30`);
+  const point = new Date(`${date}T12:00:00+05:30`);
   point.setUTCDate(point.getUTCDate() + days);
   return istYmd(point);
 };
 
 const currentIstMonday = () => {
   const today = istYmd();
-  const point = new Date(`${today}T00:00:00+05:30`);
+  const point = new Date(`${today}T12:00:00+05:30`);
   return addIstDays(today, -((point.getUTCDay() + 6) % 7));
 };
 
