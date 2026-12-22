@@ -678,14 +678,22 @@ const istWeekStart = (value) => {
   return String(value);
 };
 
+const istYmd = (date = new Date()) => {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).formatToParts(date);
+  const get = (type) => parts.find((part) => part.type === type)?.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+};
+
 const addIstDays = (date, days) => {
   const point = new Date(`${date}T00:00:00+05:30`);
   point.setUTCDate(point.getUTCDate() + days);
-  return point.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  return istYmd(point);
 };
 
 const currentIstMonday = () => {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const today = istYmd();
   const point = new Date(`${today}T00:00:00+05:30`);
   return addIstDays(today, -((point.getUTCDay() + 6) % 7));
 };

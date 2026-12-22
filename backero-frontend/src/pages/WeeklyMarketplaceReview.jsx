@@ -15,7 +15,11 @@ const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
 const inr = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 
-function istDate(value = new Date()) { return new Date(value).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); }
+function istDate(value = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(value));
+  const get = (type) => parts.find((part) => part.type === type)?.value;
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
 function addDays(date, offset) { const point = new Date(`${date}T00:00:00+05:30`); point.setUTCDate(point.getUTCDate() + offset); return istDate(point); }
 function mondayOf(date = istDate()) { const point = new Date(`${date}T00:00:00+05:30`); return addDays(date, -((point.getUTCDay() + 6) % 7)); }
 function dateLabel(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }); }
