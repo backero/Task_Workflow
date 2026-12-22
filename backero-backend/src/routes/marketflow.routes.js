@@ -653,7 +653,12 @@ const metricLabel = (key) => key.replace(/__/g, '.').split('.').map((part) => pa
 // contains only values whose source path explicitly states a daily/today basis.
 const WEEKLY_DAILY_METRICS = {
   amazon: { orders: ['orders.units_ordered_today'], sales: ['sales.ordered_product_sales_today', 'sales.today_global_sales'] },
-  flipkart: { orders: ['home.new_orders'], sales: ['home.sales_today'], impressions: ['ads.views'], clicks: ['ads.clicks'] },
+  // impressions/clicks previously read ads.views/ads.clicks, but those are Flipkart Ads'
+  // own rolling report-period totals (same range as the Ads tab's "Range Label", re-captured
+  // every day), not a single day's figure — summing 7 of them inflated the week ~7x. There is
+  // no genuine daily organic clicks figure in the capture, so clicks/CTR stay unavailable
+  // rather than pairing a real daily impressions count with a non-daily clicks count.
+  flipkart: { orders: ['home.new_orders'], sales: ['home.sales_today'], impressions: ['home.impressions_latest'] },
   meesho: { orders: ['home.daily_orders'], impressions: ['home.daily_views'] },
   snapdeal: {},
 };

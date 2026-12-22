@@ -26,7 +26,12 @@ function addDays(date, offset) { const point = new Date(`${date}T00:00:00+05:30`
 function mondayOf(date = istDate()) { const point = new Date(`${date}T12:00:00+05:30`); return addDays(date, -((point.getUTCDay() + 6) % 7)); }
 function dateLabel(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }); }
 function fullDate(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }); }
-function metric(value, formatter = number) { return value == null ? 'Unavailable' : formatter.format(value); }
+// formatter is either an Intl.NumberFormat instance (number, inr — has .format())
+// or a plain function (pct — callable directly); dispatch on which one it is.
+function metric(value, formatter = number) {
+  if (value == null) return 'Unavailable';
+  return typeof formatter === 'function' ? formatter(value) : formatter.format(value);
+}
 function pct(value) { return value == null ? 'Unavailable' : `${decimal.format(value)}%`; }
 
 function Coverage({ coverage }) {
@@ -49,7 +54,7 @@ function PlatformReview({ review, selected }) {
   const p = PLATFORMS[review.platform];
   const { metrics, coverage } = review;
   if (!selected && selected !== 'all') return null;
-  return <Card style={{ marginBottom: 14, borderTop: `3px solid ${p.color}` }} bodyStyle={{ padding: 18 }}>
+  return <Card style={{ marginBottom: 14, borderTop: `3px solid ${p.color}` }} styles={{ body: { padding: 18 } }}>
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center' }}>
       <div>
         <Text style={{ color: p.color, fontWeight: 800, letterSpacing: '.04em' }}>{p.label.toUpperCase()}</Text>
@@ -65,7 +70,7 @@ function PlatformReview({ review, selected }) {
       <Metric label="CTR" value={metrics.ctr} formatter={pct} accent={p.color} note={review.metricNotes.ctr} />
       <Metric label="CVR" value={metrics.cvr} formatter={pct} accent={p.color} note={review.metricNotes.cvr} />
     </div>
-    {coverage.missingDates.length > 0 && <Alert type="warning" showIcon icon={<CircleAlert size={16} />} style={{ marginTop: 15 }} message={`Missing capture dates: ${coverage.missingDates.map(dateLabel).join(', ')}`} description="These dates are not counted as zero. Weekly totals use only saved daily captures." />}
+    {coverage.missingDates.length > 0 && <Alert type="warning" showIcon icon={<CircleAlert size={16} />} style={{ marginTop: 15 }} title={`Missing capture dates: ${coverage.missingDates.map(dateLabel).join(', ')}`} description="These dates are not counted as zero. Weekly totals use only saved daily captures." />}
     {review.metricNotes.orders && <Text type="secondary" style={{ display: 'block', marginTop: 12, fontSize: 12 }}>{review.metricNotes.orders}</Text>}
   </Card>;
 }
@@ -102,7 +107,7 @@ export default function WeeklyMarketplaceReview() {
         <Tag icon={<Database size={13} />} color="green">Verified seller history</Tag>
       </Space>
     </section>
-    <Card style={{ marginBottom: 16, background: '#fbfdf8', borderColor: '#dfe8d7' }} bodyStyle={{ padding: '14px 16px' }}>
+    <Card style={{ marginBottom: 16, background: '#fbfdf8', borderColor: '#dfe8d7' }} styles={{ body: { padding: '14px 16px' } }}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, flexWrap: 'wrap' }}>
         <Space wrap>
           <Button icon={<ChevronLeft size={16} />} onClick={() => moveWeek(-1)}>Previous</Button>
@@ -116,8 +121,8 @@ export default function WeeklyMarketplaceReview() {
         </Space>
       </div>
     </Card>
-    {reviewQuery.isLoading ? <Skeleton active paragraph={{ rows: 12 }} /> : reviewQuery.isError ? <Alert type="error" showIcon message="Weekly review could not be loaded" description="Please refresh. The page does not replace unavailable seller data with zeros." /> : <>
-      <Alert type="info" showIcon style={{ marginBottom: 16 }} message="Metric integrity" description={data?.note} />
+    {reviewQuery.isLoading ? <Skeleton active paragraph={{ rows: 12 }} /> : reviewQuery.isError ? <Alert type="error" showIcon title="Weekly review could not be loaded" description="Please refresh. The page does not replace unavailable seller data with zeros." /> : <>
+      <Alert type="info" showIcon style={{ marginBottom: 16 }} title="Metric integrity" description={data?.note} />
       {displayed.length ? displayed.map((review) => <PlatformReview key={review.platform} review={review} selected={platform} />) : <Empty description="No marketplace platform is selected." />}
       <Card title="Day-wise capture evidence" style={{ marginTop: 18 }}>
         <Paragraph type="secondary">Each row is a stored seller capture for this calendar week. Blank metrics mean the seller platform did not provide a compatible daily measure.</Paragraph>
