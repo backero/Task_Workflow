@@ -100,6 +100,35 @@ const formatMarketplaceLine = (snapshot) => {
   ].join('\n');
 };
 
+// Seller portals publish at different times. Use each platform's newest
+// saved capture and make its date explicit instead of presenting good data as
+// empty solely because today's capture has not completed yet.
+const snapshotCaptureDate = (snapshot) => {
+  const storedDate = String(snapshot?.date || '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(storedDate)) return storedDate;
+  const capturedAt = snapshot?.capturedAt || snapshot?.createdAt;
+  return capturedAt ? istDate(new Date(capturedAt)) : 'unknown date';
+};
+
+const formatMarketplaceCapture = (snapshot) => {
+  const captureDate = snapshotCaptureDate(snapshot);
+  const label = captureDate === istDate()
+    ? `Capture date: ${captureDate}`
+    : `Latest verified capture: ${captureDate} (not yet captured today)`;
+  return `${formatMarketplaceLine(snapshot)}\n  ${label}`;
+};
+
+const getLatestMarketplaceSnapshots = async (organizationId) => {
+  const rows = await MarketplaceSellerSnapshot.find({ organizationId })
+    .sort({ date: -1, capturedAt: -1, createdAt: -1 })
+    .lean();
+  const byPlatform = new Map();
+  for (const row of rows) {
+    if (row?.platform && !byPlatform.has(row.platform)) byPlatform.set(row.platform, row);
+  }
+  return MARKETPLACE_ORDER.map((platform) => byPlatform.get(platform)).filter(Boolean);
+};
+
 // Meta template variables cannot safely contain line breaks. Instead of
 // flattening an entire business briefing into one unreadable paragraph, send
 // one short card per decision area (and one per marketplace). This keeps the
@@ -118,12 +147,12 @@ const sendBriefingCards = async (phone, heading, sections) => {
 };
 
 const getTodayMarketplaceBrief = async (organizationId) => {
-  const rows = await MarketplaceSellerSnapshot.find({ organizationId, date: istDate() }).lean();
+  const rows = await getLatestMarketplaceSnapshots(organizationId);
   const byPlatform = new Map(rows.map((row) => [row.platform, row]));
   return {
     lines: MARKETPLACE_ORDER.map((platform) => byPlatform.get(platform)
-      ? formatMarketplaceLine(byPlatform.get(platform))
-      : `• ${platform.toUpperCase()}: no verified capture today`),
+      ? formatMarketplaceCapture(byPlatform.get(platform))
+      : `• ${platform.toUpperCase()}: no verified capture has been saved yet`),
   };
 };
 
@@ -1166,7 +1195,7 @@ const runDailyReport = async (targetPhones = null) => {
       })()),
       // Daily seller snapshots are organization-bound and preserve the real
       // capture date/metric basis. They are the only source for WhatsApp KPIs.
-      safe(MarketplaceSellerSnapshot.find({ organizationId: org._id, date: istDate() }).lean()),
+      safe(getLatestMarketplaceSnapshots(org._id)),
       // Active product listings per platform
       safe(Product.aggregate([
         { $match: { organizationId: org._id, isActive: true, 'marketplaceListings.0': { $exists: true } } },
@@ -1315,8 +1344,8 @@ const runDailyReport = async (targetPhones = null) => {
     const marketplaceLines = MARKETPLACE_ORDER.map((platform) => {
       const snapshot = snapshotsByPlatform.get(platform);
       return snapshot
-        ? formatMarketplaceLine(snapshot)
-        : `• ${platform.toUpperCase()}: no verified capture today`;
+        ? formatMarketplaceCapture(snapshot)
+        : `• ${platform.toUpperCase()}: no verified capture has been saved yet`;
     });
     const platformRevenueBreakdown = marketplaceLines.join('\n');
     const dailyLeadershipSummary = [
@@ -1324,7 +1353,7 @@ const runDailyReport = async (targetPhones = null) => {
       `Leads: ${reportData.newLeadsToday} new | ${reportData.leadsUpdatedToday} updated | ${reportData.activeLeads} active`,
       `Follow-ups: ${reportData.overdueLeadFollowUps} overdue | ${reportData.staleLeadsFiveDays} stale (5+ days)`,
       `Operations: ${reportData.lowStockCount} low stock | ${reportData.activeProductionOrders} in production`,
-      'Marketplace — today\'s verified capture:',
+      'Marketplace — latest verified captures (each card shows its capture date):',
       ...marketplaceLines,
     ].join('\n');
 
