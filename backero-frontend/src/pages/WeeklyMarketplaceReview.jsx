@@ -21,7 +21,9 @@ function istDate(value = new Date()) {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 function addDays(date, offset) { const point = new Date(`${date}T00:00:00+05:30`); point.setUTCDate(point.getUTCDate() + offset); return istDate(point); }
-function mondayOf(date = istDate()) { const point = new Date(`${date}T00:00:00+05:30`); return addDays(date, -((point.getUTCDay() + 6) % 7)); }
+// Use noon IST for weekday math. At India midnight, UTC is still the prior
+// day and would incorrectly make a Tuesday look like the start of a week.
+function mondayOf(date = istDate()) { const point = new Date(`${date}T12:00:00+05:30`); return addDays(date, -((point.getUTCDay() + 6) % 7)); }
 function dateLabel(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }); }
 function fullDate(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }); }
 function metric(value, formatter = number) { return value == null ? 'Unavailable' : formatter.format(value); }
