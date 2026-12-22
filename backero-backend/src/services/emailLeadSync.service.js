@@ -15,7 +15,13 @@ const { findLeadByPhone } = require('./leadContact.service');
 const MANUFACTURING_INTENT = /\b(third[ -]?party|contract manufacturing|private label|white label|toll manufacturing|oem|odm|custom formulation|cosmetic(?:s)? manufacturing|manufacture(?:r|ing)?)\b/i;
 const COMMERCIAL_INTENT = /\b(enquir|inquir|quote|quotation|price|pricing|sample|bulk|wholesale|moq|require|interested)\b/i;
 const PRODUCT_CONTEXT = /\b(cosmetic|skincare|skin care|beauty|personal care|serum|cream|face ?wash|lotion|shampoo|soap|hair ?care|product line|brand)\b/i;
-const EXCLUDED_SENDER = /(?:digitalocean|amazonaws|cloudflare|googleusercontent|mailer-daemon|no-?reply|notification|newsletter)/i;
+const EXCLUDED_SENDER = /(?:digitalocean|amazonaws|cloudflare|googleusercontent|mailer-daemon|no-?reply|notification|newsletter|\bcmpl\b)/i;
+// A message can mention manufacturing without being a customer enquiry (for
+// example a vendor invoice, compliance update, delivery notice or internal
+// report).  Import a CRM lead only when the sender is clearly asking Backero
+// for commercial help, not merely discussing an operational subject.
+const OPERATIONAL_OR_VENDOR_INTENT = /\b(invoice|purchase order|\bpo\b|payment|settlement|dispatch|shipment|delivery|tracking|compliance|licen[cs]e|gst|renewal|tender|job|resume|interview|attendance|payroll|server|hosting|cloud|security|alert|failure|otp|statement)\b/i;
+const CLIENT_REQUEST = /\b(i(?:'m| am)?|we(?:'re| are)?|our (?:company|brand|business)|looking for|need|require|want|interested|would like|please (?:share|send|quote)|can you|kindly)\b/i;
 const decode = (value = '') => Buffer.from(String(value).replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
 const header = (headers, name) => headers.find((h) => h.name.toLowerCase() === name)?.value || '';
 const emailFrom = (value) => (String(value).match(/<([^>]+)>/)?.[1] || String(value)).trim().toLowerCase();
@@ -32,7 +38,10 @@ const safeBody = (text) => String(text || '').replace(/\s+/g, ' ').trim().slice(
 function looksLikeLead({ subject, body, from }) {
   const text = `${subject} ${body}`;
   if (!from || EXCLUDED_SENDER.test(from)) return false;
-  return MANUFACTURING_INTENT.test(text) || (COMMERCIAL_INTENT.test(text) && PRODUCT_CONTEXT.test(text));
+  if (OPERATIONAL_OR_VENDOR_INTENT.test(text)) return false;
+  if (!CLIENT_REQUEST.test(text)) return false;
+  return (MANUFACTURING_INTENT.test(text) && COMMERCIAL_INTENT.test(text))
+    || (COMMERCIAL_INTENT.test(text) && PRODUCT_CONTEXT.test(text));
 }
 
 function queryTopic(text) {
