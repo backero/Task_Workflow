@@ -195,10 +195,10 @@ function HistoryView({ historyData, loading, error, days, onDaysChange }) {
     { title: 'Impressions', dataIndex: 'impressions', width: 110, align: 'right', render: () => 'Unavailable' },
     { title: 'CTR', dataIndex: 'ctr', width: 90, align: 'right', render: () => 'Unavailable' },
     { title: 'CVR', dataIndex: 'cvr', width: 90, align: 'right', render: () => 'Unavailable' },
-    { title: 'Orders', dataIndex: 'orders', width: 100, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
-    { title: 'Revenue', dataIndex: 'revenue', width: 140, align: 'right', render: (value) => value ? money(value) : '—' },
-    { title: 'Active listings', dataIndex: 'activeListings', width: 120, align: 'right', render: (value) => value ? numbers.format(value) : '—' },
-    { title: 'Total balance', dataIndex: 'totalBalance', width: 130, align: 'right', render: (value) => value ? money(value) : '—' },
+    { title: 'Orders', dataIndex: 'orders', width: 100, align: 'right', render: (value) => value == null ? '—' : numbers.format(value) },
+    { title: 'Revenue', dataIndex: 'revenue', width: 140, align: 'right', render: (value) => value == null ? '—' : money(value) },
+    { title: 'Active listings', dataIndex: 'activeListings', width: 120, align: 'right', render: (value) => value == null ? '—' : numbers.format(value) },
+    { title: 'Total balance', dataIndex: 'totalBalance', width: 130, align: 'right', render: (value) => value == null ? '—' : money(value) },
   ];
 
   return <Space orientation="vertical" size={16} style={{ width: '100%' }}>
