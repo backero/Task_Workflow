@@ -128,6 +128,7 @@ export default function Sidebar({ variant = 'desktop', onNavigate, onClose, onEx
   if (can('dept.marketplace')) {
     deptItems.push({ label: 'Marketplace', icon: Store, children: [
       { label: 'Dashboard', to: '/departments/marketplace' },
+      { label: 'Weekly Review', to: '/marketplace/weekly-review' },
       { label: 'Amazon', children: [
         { label: 'Overview', to: '/amazon/overview' },
       ]},

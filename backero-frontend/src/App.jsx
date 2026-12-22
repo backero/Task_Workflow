@@ -114,6 +114,7 @@ const Analytics = lazy(() => import('./pages/Analytics'));
 const Trends = lazy(() => import('./pages/Trends'));
 const AccountReturns = lazy(() => import('./pages/AccountReturns'));
 const MarketplaceActionCenter = lazy(() => import('./pages/MarketplaceActionCenter'));
+const WeeklyMarketplaceReview = lazy(() => import('./pages/WeeklyMarketplaceReview'));
 
 // Meesho/Snapdeal/Flipkart per-platform pages reuse the Marketplace Hub components
 // (UnifiedDashboard/Alerts/Analytics/Trends/AccountReturns) scoped via the URL's first
@@ -290,6 +291,7 @@ export default function App() {
           <Route path="/marketplace/trends" element={<LazyPage Component={Trends} />} />
           <Route path="/marketplace/account-returns" element={<LazyPage Component={AccountReturns} />} />
           <Route path="/marketplace/action-center" element={<LazyPage Component={MarketplaceActionCenter} />} />
+          <Route path="/marketplace/weekly-review" element={<LazyPage Component={WeeklyMarketplaceReview} />} />
 
           {/* Meesho — scoped views of the same Marketplace Hub pages (platformFromPath) */}
           <Route path="/meesho/overview" element={<LazyPage Component={MeeshoSellerHub} />} />

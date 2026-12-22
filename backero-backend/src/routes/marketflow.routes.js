@@ -648,6 +648,101 @@ async function archiveSellerMirror(platform, organizationId, data, syncedAt) {
 
 const metricLabel = (key) => key.replace(/__/g, '.').split('.').map((part) => part.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())).join(' · ');
 
+// Weekly operating reviews must never add rolling (7/30 day) figures or
+// present an unsupported seller-panel KPI as a daily fact. This allowlist
+// contains only values whose source path explicitly states a daily/today basis.
+const WEEKLY_DAILY_METRICS = {
+  amazon: { orders: ['orders.units_ordered_today'], sales: ['sales.ordered_product_sales_today', 'sales.today_global_sales'] },
+  flipkart: { orders: ['home.new_orders'], sales: ['home.sales_today'], impressions: ['ads.views'], clicks: ['ads.clicks'] },
+  meesho: { orders: ['home.daily_orders'], impressions: ['home.daily_views'] },
+  snapdeal: {},
+};
+
+const numberMetric = (snapshot, candidates = []) => {
+  const metrics = snapshot?.metrics || {};
+  for (const candidate of candidates) {
+    for (const key of [candidate, candidate.replace(/\./g, '__')]) {
+      const raw = metrics[key];
+      if (raw == null || raw === '') continue;
+      const value = Number(raw);
+      if (Number.isFinite(value)) return value;
+    }
+  }
+  return null;
+};
+
+const istWeekStart = (value) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value || ''))) return null;
+  const start = new Date(`${value}T00:00:00+05:30`);
+  if (Number.isNaN(start.getTime()) || start.getUTCDay() !== 0) return null; // Monday in IST is Sunday UTC.
+  return String(value);
+};
+
+const addIstDays = (date, days) => {
+  const point = new Date(`${date}T00:00:00+05:30`);
+  point.setUTCDate(point.getUTCDate() + days);
+  return point.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+};
+
+const currentIstMonday = () => {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  const point = new Date(`${today}T00:00:00+05:30`);
+  return addIstDays(today, -((point.getUTCDay() + 6) % 7));
+};
+
+const weeklyPlatformSummary = (platform, snapshots, dates) => {
+  const configured = WEEKLY_DAILY_METRICS[platform] || {};
+  const byDate = new Map(snapshots.map((snapshot) => [snapshot.date, snapshot]));
+  const daily = dates.map((date) => {
+    const snapshot = byDate.get(date);
+    if (!snapshot) return { date, captured: false, metrics: {} };
+    return {
+      date, captured: true, capturedAt: snapshot.capturedAt, source: snapshot.source,
+      state: snapshot.data?.status?.state || snapshot.data?.status || 'ok',
+      metrics: Object.fromEntries(Object.entries(configured).map(([metric, paths]) => [metric, numberMetric(snapshot, paths)])),
+    };
+  });
+  const total = (metric) => {
+    if (!configured[metric]) return null;
+    const values = daily.map((point) => point.metrics[metric]).filter((value) => Number.isFinite(value));
+    return values.length ? values.reduce((sum, value) => sum + value, 0) : null;
+  };
+  const impressions = total('impressions');
+  const clicks = total('clicks');
+  return {
+    platform,
+    coverage: { capturedDays: snapshots.length, expectedDays: dates.length, missingDates: dates.filter((date) => !byDate.has(date)), latestCapturedAt: snapshots.at(-1)?.capturedAt || null },
+    metrics: { orders: total('orders'), sales: total('sales'), impressions, clicks, ctr: impressions && clicks != null ? (clicks / impressions) * 100 : null, cvr: null },
+    metricNotes: {
+      ctr: impressions && clicks != null ? 'Calculated from captured daily clicks divided by captured daily impressions.' : 'Unavailable: this platform has no compatible captured daily clicks and impressions.',
+      cvr: 'Unavailable: current captured data has no compatible daily conversion numerator and denominator.',
+      ...(platform === 'snapdeal' ? { orders: 'Unavailable for weekly total: the current Snapdeal capture does not identify a daily order basis.' } : {}),
+    },
+    daily,
+  };
+};
+
+// Dated Monday-Sunday review. This deliberately reads the normalized seller
+// history instead of the older manual MarketplaceDaily form entries.
+router.get('/weekly-review',
+  require('../middleware/orgIsolation.middleware').orgIsolation,
+  authorizeMarketplaceRead,
+  async (req, res, next) => {
+    try {
+      const weekStart = istWeekStart(req.query.weekStart || currentIstMonday());
+      const requestedPlatform = String(req.query.platform || 'all').toLowerCase();
+      if (!weekStart) return sendError(res, 'weekStart must be a Monday in YYYY-MM-DD format', 400);
+      if (requestedPlatform !== 'all' && !SELLER_MIRROR_PLATFORMS.includes(requestedPlatform)) return sendError(res, 'Unknown platform', 400);
+      const weekEnd = addIstDays(weekStart, 6);
+      const dates = Array.from({ length: 7 }, (_, index) => addIstDays(weekStart, index));
+      const platforms = requestedPlatform === 'all' ? SELLER_MIRROR_PLATFORMS : [requestedPlatform];
+      const rows = await MarketplaceSellerSnapshot.find({ organizationId: req.orgId, platform: { $in: platforms }, date: { $gte: weekStart, $lte: weekEnd } }).sort({ platform: 1, date: 1 }).lean();
+      const reviews = platforms.map((platform) => weeklyPlatformSummary(platform, rows.filter((row) => row.platform === platform), dates));
+      res.json({ weekStart, weekEnd, dates, generatedAt: new Date().toISOString(), platforms: reviews, note: 'Only explicitly daily seller metrics are summed. Missing dates and unsupported metrics remain unavailable.' });
+    } catch (error) { next(error); }
+  },
+);
+
 async function sellerTrendHandler(req, res, next) {
   try {
     const platform = req.params.platform;
