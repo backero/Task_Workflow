@@ -660,6 +660,7 @@ const WEEKLY_DAILY_METRICS = {
     orders: ['business_reports.units_ordered', 'orders.units_ordered_today'],
     sales: ['business_reports.ordered_product_sales', 'sales.ordered_product_sales_today', 'sales.today_global_sales'],
   // impressions/clicks previously read ads.views/ads.clicks, but those are Flipkart Ads'
+  },
   // own rolling report-period totals (same range as the Ads tab's "Range Label", re-captured
   // every day), not a single day's figure — summing 7 of them inflated the week ~7x. There is
   // no genuine daily organic clicks figure in the capture, so clicks/CTR stay unavailable
