@@ -31,6 +31,12 @@ export default function MyPayroll() {
   const records = data?.records || [];
 
   const columns = [
+    {
+      title: 'Period', key: 'period',
+      render: (_, r) => r.payrollPeriodId?.periodStart
+        ? `${dayjs(r.payrollPeriodId.periodStart).format('DD MMM')} – ${dayjs(r.payrollPeriodId.periodEnd).format('DD MMM YYYY')}`
+        : '—',
+    },
     { title: 'Basic Earnings', dataIndex: 'basicEarnings', key: 'basicEarnings', align: 'right', render: INR },
     { title: 'Deductions', dataIndex: 'deductions', key: 'deductions', align: 'right', render: INR },
     { title: 'Net Salary', dataIndex: 'netSalary', key: 'netSalary', align: 'right', render: (v) => <Text strong>{INR(v)}</Text> },
