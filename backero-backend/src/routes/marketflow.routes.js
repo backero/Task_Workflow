@@ -666,7 +666,12 @@ const WEEKLY_DAILY_METRICS = {
   // no genuine daily organic clicks figure in the capture, so clicks/CTR stay unavailable
   // rather than pairing a real daily impressions count with a non-daily clicks count.
   flipkart: { orders: ['home.new_orders'], sales: ['home.sales_today'], impressions: ['home.impressions_latest'] },
-  meesho: { orders: ['home.daily_orders'], impressions: ['home.daily_views'] },
+  meesho: {
+    orders: ['business_overview_yesterday.orders', 'home.daily_orders'],
+    sales: ['business_overview_yesterday.sales'],
+    impressions: ['business_overview_yesterday.views', 'home.daily_views'],
+    clicks: ['business_overview_yesterday.clicks'],
+  },
   snapdeal: {},
 };
 
@@ -714,7 +719,17 @@ const currentIstMonday = () => {
 
 const weeklyPlatformSummary = (platform, snapshots, dates) => {
   const configured = WEEKLY_DAILY_METRICS[platform] || {};
-  const byDate = new Map(snapshots.map((snapshot) => [snapshot.date, snapshot]));
+  const datedSnapshots = platform === 'meesho'
+    ? snapshots.map((snapshot) => {
+      const metrics = snapshot.metrics || {};
+      const hasExplicitYesterday = Object.keys(metrics).some((key) => key.startsWith('business_overview_yesterday.'));
+      const hasHomeDaily = Number.isFinite(Number(metrics['home.daily_orders'])) || Number.isFinite(Number(metrics['home.daily_views']));
+      return !hasExplicitYesterday && hasHomeDaily
+        ? { ...snapshot, date: addIstDays(snapshot.date, -1), source: `${snapshot.source} (previous-day)` }
+        : snapshot;
+    })
+    : snapshots;
+  const byDate = new Map(datedSnapshots.map((snapshot) => [snapshot.date, snapshot]));
   const daily = dates.map((date) => {
     const snapshot = byDate.get(date);
     if (!snapshot) return { date, captured: false, metrics: {} };
@@ -733,7 +748,7 @@ const weeklyPlatformSummary = (platform, snapshots, dates) => {
   const clicks = total('clicks');
   return {
     platform,
-    coverage: { capturedDays: snapshots.length, expectedDays: dates.length, missingDates: dates.filter((date) => !byDate.has(date)), latestCapturedAt: snapshots.at(-1)?.capturedAt || null },
+    coverage: { capturedDays: datedSnapshots.length, expectedDays: dates.length, missingDates: dates.filter((date) => !byDate.has(date)), latestCapturedAt: datedSnapshots.at(-1)?.capturedAt || null },
     metrics: { orders: total('orders'), sales: total('sales'), impressions, clicks, ctr: impressions && clicks != null ? (clicks / impressions) * 100 : null, cvr: null },
     metricNotes: {
       ctr: impressions && clicks != null ? 'Calculated from captured daily clicks divided by captured daily impressions.' : 'Unavailable: this platform has no compatible captured daily clicks and impressions.',
