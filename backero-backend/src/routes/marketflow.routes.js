@@ -652,7 +652,13 @@ const metricLabel = (key) => key.replace(/__/g, '.').split('.').map((part) => pa
 // present an unsupported seller-panel KPI as a daily fact. This allowlist
 // contains only values whose source path explicitly states a daily/today basis.
 const WEEKLY_DAILY_METRICS = {
-  amazon: { orders: ['orders.units_ordered_today'], sales: ['sales.ordered_product_sales_today', 'sales.today_global_sales'] },
+  // Amazon's Sales & Traffic report is explicitly date-wise. Prefer those
+  // values over the Overview card: the latter is only a current-day snapshot
+  // and left completed weeks looking empty even though the seller report had
+  // already supplied the real days.
+  amazon: {
+    orders: ['business_reports.units_ordered', 'orders.units_ordered_today'],
+    sales: ['business_reports.ordered_product_sales', 'sales.ordered_product_sales_today', 'sales.today_global_sales'],
   // impressions/clicks previously read ads.views/ads.clicks, but those are Flipkart Ads'
   // own rolling report-period totals (same range as the Ads tab's "Range Label", re-captured
   // every day), not a single day's figure — summing 7 of them inflated the week ~7x. There is

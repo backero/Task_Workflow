@@ -24,6 +24,10 @@ function addDays(date, offset) { const point = new Date(`${date}T00:00:00+05:30`
 // Use noon IST for weekday math. At India midnight, UTC is still the prior
 // day and would incorrectly make a Tuesday look like the start of a week.
 function mondayOf(date = istDate()) { const point = new Date(`${date}T12:00:00+05:30`); return addDays(date, -((point.getUTCDay() + 6) % 7)); }
+// Start with the most recently completed Monday-Sunday period. A brand-new
+// week has future dates by definition, so opening it by default made a valid
+// historical report look empty on Sunday/Monday.
+function lastCompletedMonday() { return mondayOf(addDays(istDate(), -1)); }
 function dateLabel(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }); }
 function fullDate(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }); }
 // formatter is either an Intl.NumberFormat instance (number, inr — has .format())
@@ -76,7 +80,7 @@ function PlatformReview({ review, selected }) {
 }
 
 export default function WeeklyMarketplaceReview() {
-  const [weekStart, setWeekStart] = useState(() => mondayOf());
+  const [weekStart, setWeekStart] = useState(() => lastCompletedMonday());
   const [platform, setPlatform] = useState('all');
   const reviewQuery = useQuery({
     queryKey: ['marketplace-weekly-review', weekStart, platform],
@@ -112,6 +116,7 @@ export default function WeeklyMarketplaceReview() {
         <Space wrap>
           <Button icon={<ChevronLeft size={16} />} onClick={() => moveWeek(-1)}>Previous</Button>
           <Button icon={<CalendarDays size={16} />} onClick={() => setWeekStart(mondayOf())}>This week</Button>
+          <Button onClick={() => setWeekStart(lastCompletedMonday())}>Last completed week</Button>
           <Button icon={<ChevronRight size={16} />} onClick={() => moveWeek(1)}>Next</Button>
           <Text strong>{dateLabel(weekStart)} – {dateLabel(addDays(weekStart, 6))}</Text>
         </Space>
