@@ -1461,7 +1461,9 @@ function BranchedFormulationEditor({ product, selectedVersionId, setSelectedVers
               <input value={changeNotes} onChange={e => setChangeNotes(e.target.value)} placeholder="e.g. Reduced tack, added ferulic 0.5%" className="input text-xs w-full" />
             </div>
           </div>
-          <VersionRowsTable rows={draftRows} refWeight={draftMeta.refWeight} rawMaterials={rawMaterials} onUpdate={updateDraftRow} onAdd={addDraftRow} onRemove={removeDraftRow} editable />
+          <VersionRowsTable rows={draftRows} refWeight={draftMeta.refWeight} rawMaterials={rawMaterials} onUpdate={updateDraftRow} onAdd={addDraftRow} onRemove={removeDraftRow} editable
+            onSave={() => onUpdateVersion(selected._id, { rows: withComputedQuantity(draftRows, draftMeta.refWeight), refWeight: draftMeta.refWeight, refUnit: draftMeta.refUnit, changeNotes })}
+            saving={state.updating} />
         </>
       ) : (
         <>
@@ -1473,7 +1475,7 @@ function BranchedFormulationEditor({ product, selectedVersionId, setSelectedVers
   );
 }
 
-function VersionRowsTable({ rows, refWeight, rawMaterials, onUpdate, onAdd, onRemove, editable }) {
+function VersionRowsTable({ rows, refWeight, rawMaterials, onUpdate, onAdd, onRemove, editable, onSave, saving }) {
   const headers = editable
     ? ['#', 'Code', 'Ingredient', '%', 'Qty', 'Conv. Factor', 'Unit', 'Phase', 'Notes', 'Cost/unit (₹)', 'Cost Contrib.', '']
     : ['#', 'Code', 'Ingredient', '%', 'Qty', 'Conv. Factor', 'Unit', 'Phase', 'Notes', 'Cost/unit (₹)', 'Cost Contrib.'];
@@ -1549,7 +1551,16 @@ function VersionRowsTable({ rows, refWeight, rawMaterials, onUpdate, onAdd, onRe
           <div><p className="text-[11px] text-slate-300">Cost Per Unit</p><p className="text-lg font-bold">₹{numF((refWeight || 0) > 0 ? totalCostContrib / refWeight : 0, 4)}</p></div>
         </div>
       )}
-      {editable && <button onClick={onAdd} className="btn-secondary text-xs mt-2">+ Add Ingredient</button>}
+      {editable && (
+        <div className="flex items-center gap-3 flex-wrap mt-2">
+          <button onClick={onAdd} className="btn-secondary text-xs">+ Add Ingredient</button>
+          {onSave && (
+            <button onClick={onSave} disabled={saving} className="btn-primary text-xs disabled:opacity-50 ml-auto">
+              {saving ? 'Saving…' : <><Save size={12} className="inline -mt-0.5 mr-1" />Save</>}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
