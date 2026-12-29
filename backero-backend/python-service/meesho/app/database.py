@@ -85,6 +85,18 @@ CREATE TABLE IF NOT EXISTS data_log (
     status TEXT,
     detail TEXT
 );
+-- Account-level seller-panel readings (Business Overview, Payments, Returns,
+-- Dispatch, etc.). Keep this in the base schema so every reader can safely
+-- initialise an older database before querying it.
+CREATE TABLE IF NOT EXISTS panel_metrics(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    captured_at TEXT NOT NULL,
+    area TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value REAL,
+    text TEXT
+);
+CREATE INDEX IF NOT EXISTS panel_metrics_lookup ON panel_metrics(area, key, captured_at);
 """
 
 SNAPSHOT_COLS = (

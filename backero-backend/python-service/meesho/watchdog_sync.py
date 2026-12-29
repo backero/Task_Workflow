@@ -15,7 +15,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from app.config import load_config, DATA_DIR  # noqa: E402
-from app.database import get_conn, kpis, alerts as db_alerts  # noqa: E402
+from app.database import get_conn, init_db, kpis, alerts as db_alerts  # noqa: E402
+from app.connectors.panel_reader import init_panel_tables  # noqa: E402
 from mongo_sync import upsert_overview  # noqa: E402
 
 DB_PATH = os.path.join(DATA_DIR, "saas.db")
@@ -34,6 +35,11 @@ def _latest_panel_area(conn, area):
 def sync_once():
     conn = get_conn(DB_PATH)
     try:
+        # Watchdog can start before the scheduler (or after a restored DB). Make
+        # its read path self-initialising so one missing panel table never stops
+        # Meesho metrics from reaching the SaaS.
+        init_db(conn)
+        init_panel_tables(conn)
         k = dict(kpis(conn) or {})
         top_issues = [dict(r) for r in db_alerts(conn, limit=5)]
         account_metrics = {
