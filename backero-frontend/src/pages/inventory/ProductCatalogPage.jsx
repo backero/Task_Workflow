@@ -293,7 +293,7 @@ export default function ProductCatalogPage() {
   });
 
   const createVersionMutation = useMutation({
-    mutationFn: ({ id, changeNotes, cloneFrom }) => api.post(`/catalog/products/${id}/formulation-versions`, { changeNotes, cloneFrom }),
+    mutationFn: ({ id, changeNotes, cloneFrom, cloneLive }) => api.post(`/catalog/products/${id}/formulation-versions`, { changeNotes, cloneFrom, cloneLive }),
     onSuccess: (res, { id, onCreated }) => {
       const p = res?.data?.product;
       // Write the fresh product (including the just-created version) into the cache
@@ -1323,9 +1323,6 @@ const FORM_VERSION_STATUS = {
 function FormulationVersionSidebar({ product, selectedVersionId, setSelectedVersionId, versionActions }) {
   const versions = product?.formulationVersions || [];
   const sorted = [...versions].sort((a, b) => a.versionLabel.localeCompare(b.versionLabel, undefined, { numeric: true }));
-  // Clone must always branch from the newest saved version, not whichever version
-  // happens to be selected in the sidebar (or the legacy Live formulation).
-  const latestVersionId = sorted.length ? sorted[sorted.length - 1]._id : null;
 
   return (
     <div className="w-52 flex-shrink-0 space-y-2">
@@ -1353,7 +1350,7 @@ function FormulationVersionSidebar({ product, selectedVersionId, setSelectedVers
         );
       })}
 
-      <button onClick={() => versionActions.onCreateVersion({ cloneFrom: latestVersionId, onCreated: setSelectedVersionId })} disabled={versionActions.state.creating}
+      <button onClick={() => versionActions.onCreateVersion({ cloneFrom: selectedVersionId, cloneLive: !selectedVersionId, onCreated: setSelectedVersionId })} disabled={versionActions.state.creating}
         className="w-full text-xs px-3 py-2 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-700 disabled:opacity-50 transition-colors">
         {versionActions.state.creating ? 'Cloning…' : <><Clipboard size={12} className="inline -mt-0.5 mr-1" />Clone to V(n+1)</>}
       </button>

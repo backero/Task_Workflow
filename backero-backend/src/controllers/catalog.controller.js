@@ -229,13 +229,13 @@ exports.createFormulationVersion = asyncHandler(async (req, res) => {
     });
   }
 
-  const { cloneFrom } = req.body;
+  const { cloneFrom, cloneLive } = req.body;
+  // The sidebar's Live entry represents the current top-level formulation. When
+  // explicitly requested, clone that complete formulation instead of a stale V1
+  // snapshot. A selected version still clones that exact version.
   let source = cloneFrom ? p.formulationVersions.id(cloneFrom) : null;
   if (cloneFrom && !source) return sendError(res, 'Source formulation version not found', 404);
-  // The UI's Clone action may be invoked while the Live tab is selected. In
-  // that case it must still clone the newest saved version, not the original
-  // product.formulation snapshot.
-  if (!source && p.formulationVersions.length) {
+  if (!source && !cloneLive && p.formulationVersions.length) {
     // Mongoose array order is not a reliable version order after imports or
     // restores. Pick the greatest numeric version label (V2 > V1).
     source = [...p.formulationVersions].sort((a, b) => {
