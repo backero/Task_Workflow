@@ -187,13 +187,13 @@ exports.removeAttachment = asyncHandler(async (req, res) => {
 });
 
 // POST /api/catalog/products/:id/formulation-versions  (body: { changeNotes })
-// Creates a new draft version cloned from the currently active (locked) formulation.
+// Creates a new draft version cloned from the latest formulation version.
 // Lazily seeds a "V1" locked version from the product's current `formulation` field
 // the first time versioning is used, so pre-existing products need no migration.
 // POST /api/catalog/products/:id/formulation-versions  (body: { changeNotes?, cloneFrom? })
-// cloneFrom: a formulationVersions _id to clone rows/R&D docs from, or omitted to clone the
-// live `formulation` + product-level rndDoc/researchGuide (the reference design's single
-// "Clone to V(n+1)" action, which always clones whatever is currently selected/active).
+// cloneFrom: an explicit formulationVersions _id to clone rows/R&D docs from. When omitted,
+// the newest saved version is selected (falling back to the live formulation only for legacy
+// products with no versions). This prevents Clone from silently reverting to the initial V1.
 exports.createFormulationVersion = asyncHandler(async (req, res) => {
   const p = await CatalogProduct.findOne({ _id: req.params.id, organizationId: req.user.organizationId });
   if (!p) return sendError(res, 'Product not found', 404);
@@ -230,7 +230,14 @@ exports.createFormulationVersion = asyncHandler(async (req, res) => {
   }
 
   const { cloneFrom } = req.body;
-  const source = cloneFrom ? p.formulationVersions.id(cloneFrom) : null;
+  let source = cloneFrom ? p.formulationVersions.id(cloneFrom) : null;
+  if (cloneFrom && !source) return sendError(res, 'Source formulation version not found', 404);
+  // The UI's Clone action may be invoked while the Live tab is selected. In
+  // that case it must still clone the newest saved version, not the original
+  // product.formulation snapshot.
+  if (!source && p.formulationVersions.length) {
+    source = p.formulationVersions[p.formulationVersions.length - 1];
+  }
   const sourceLabel = source ? source.versionLabel : 'Live';
 
   const sourceRows = source ? source.rows : (p.formulation?.rows || []);
