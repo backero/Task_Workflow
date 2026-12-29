@@ -236,7 +236,13 @@ exports.createFormulationVersion = asyncHandler(async (req, res) => {
   // that case it must still clone the newest saved version, not the original
   // product.formulation snapshot.
   if (!source && p.formulationVersions.length) {
-    source = p.formulationVersions[p.formulationVersions.length - 1];
+    // Mongoose array order is not a reliable version order after imports or
+    // restores. Pick the greatest numeric version label (V2 > V1).
+    source = [...p.formulationVersions].sort((a, b) => {
+      const av = Number(String(a.versionLabel || '').match(/\d+/)?.[0] || 0);
+      const bv = Number(String(b.versionLabel || '').match(/\d+/)?.[0] || 0);
+      return av - bv;
+    }).at(-1);
   }
   const sourceLabel = source ? source.versionLabel : 'Live';
 

@@ -277,7 +277,7 @@ function FormulationVersionSidebar({ product, selectedVersionId, setSelectedVers
   const sorted = [...versions].sort((a, b) => a.versionLabel.localeCompare(b.versionLabel, undefined, { numeric: true }));
   // Clone must always branch from the newest saved version, not whichever version
   // happens to be selected in the sidebar (or the legacy Live formulation).
-  const latestVersionId = versions.length ? versions[versions.length - 1]._id : null;
+  const latestVersionId = sorted.length ? sorted[sorted.length - 1]._id : null;
 
   return (
     <div className="w-52 flex-shrink-0 space-y-2">
