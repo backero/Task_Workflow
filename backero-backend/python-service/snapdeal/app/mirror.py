@@ -25,7 +25,16 @@ def build_mirror(db_path):
                               for r in conn.execute('SELECT * FROM panel_area_status')} if 'panel_area_status' in tables else {}
         for key, table in [('performance', 'sku_performance'), ('settlements', 'settlements')]:
             result[key] = [dict(r) for r in conn.execute(f'SELECT * FROM {table} ORDER BY captured_at DESC')] if table in tables else []
-        for key in ('listings', 'performance', 'settlements'):
+        # Keep every captured ad range/tab in the mirror.  The previous export
+        # only exposed the latest panel_metrics row, making a later refresh look
+        # like the earlier Sponsored Products/CPT reading had disappeared.
+        if 'ads_daily' in tables:
+            result['adsHistory'] = [dict(r) for r in conn.execute(
+                'SELECT campaign,sku,day,spend,impressions,clicks,orders,revenue '
+                'FROM ads_daily ORDER BY day DESC, campaign')]
+        else:
+            result['adsHistory'] = []
+        for key in ('listings', 'performance', 'settlements', 'adsHistory'):
             dates = [r['captured_at'] for r in result[key] if r.get('captured_at')]
             result['coverage'][key] = {'capturedAt': max(dates) if dates else None, 'count': len(result[key])}
         result['lastScrapedAt'] = conn.execute('SELECT MAX(captured_at) FROM panel_metrics').fetchone()[0]

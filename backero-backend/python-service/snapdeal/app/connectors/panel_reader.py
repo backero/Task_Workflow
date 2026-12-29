@@ -398,33 +398,40 @@ def read_in_open_page(page) -> dict[str, str]:
             (out / "ads-login-page.txt").write_text(text[:4000], encoding="utf-8")
             page.bring_to_front()
             raise AdsLoginRequired()
-        a = None
-        for _ in range(25):
+        def read_tab(label: str, key: str) -> dict:
+            # The tab click is idempotent and keeps the currently selected date
+            # range.  Read both tabs so a refresh never drops one ad product.
+            page.get_by_text(label, exact=True).first.click(timeout=8_000)
+            current = page.inner_text("body")
+            for _ in range(25):
+                try:
+                    return parse_ads_summary(current, key)
+                except LayoutChanged:
+                    page.wait_for_timeout(1_000)
+                    current = page.inner_text("body")
             try:
-                a = parse_ads_summary(text)
-                break
+                return parse_ads_summary(current, key)
             except LayoutChanged:
-                pass
-            page.wait_for_timeout(1_000)
-            text = page.inner_text("body")
-        if a is None:
-            try:
-                a = parse_ads_summary(text)
-            except LayoutChanged:
-                # This still fails intermittently even after the waits above (2026-09-27) - save what the page
-                # actually showed so the next failure can be diagnosed from evidence instead of guessed at again.
                 from pathlib import Path
                 out = Path(__file__).resolve().parents[2] / "capture-diagnostics"
                 out.mkdir(exist_ok=True)
                 with open(out / "ads-failure.txt", "a", encoding="utf-8") as fh:
-                    fh.write(f"\n--- {datetime.now().isoformat(timespec='seconds')} url={page.url} ---\n{text[:4000]}\n")
+                    fh.write(f"\n--- {datetime.now().isoformat(timespec='seconds')} tab={key} url={page.url} ---\n{current[:4000]}\n")
                 raise
+
+        readings = [
+            read_tab("Sponsored Products", "sponsored_products"),
+            read_tab("CPT Ads Summary", "cpt_ads"),
+        ]
         with db.conn() as c:
-            store_metrics(c, "ads", a, now)
-            campaign = f"Sponsored Products (CPT), {a['range_from']} - {a['range_to']}"
-            c.execute("DELETE FROM ads_daily")
-            c.execute("INSERT INTO ads_daily VALUES(?,?,?,?,?,?,?,?)",
-                      (campaign, "", day, a["spend"], int(a["impressions"]), int(a["clicks"]), int(a["conversions"]), a["sales"]))
+            for a in readings:
+                prefix = a["tab"]
+                store_metrics(c, "ads", {f"{prefix}.{key}": value for key, value in a.items() if key not in ("tab",)}, now)
+                campaign = f"{prefix}, {a['range_from']} - {a['range_to']}"
+                # Never delete prior captures.  The primary key keeps the same
+                # tab/range/day idempotent while preserving older ranges.
+                c.execute("INSERT OR REPLACE INTO ads_daily VALUES(?,?,?,?,?,?,?,?)",
+                          (campaign, "", day, a["spend"], int(a["impressions"]), int(a["clicks"]), int(a["conversions"]), a["sales"]))
 
     step("catalog", lambda: catalog_step(URL_LIVE, _live_expected, lambda r: "live" if r["stock"] > 0 else "out_of_stock", "listings_read"))
     step("dashboard", dashboard)
@@ -555,13 +562,19 @@ def parse_settlements(text: str) -> list[dict]:
     return rows
 
 
-def parse_ads_summary(text: str) -> dict:
-    """ads.snapdeal.com dashboard: wallet balance plus the Sponsored Products summary for the date range shown."""
+def parse_ads_summary(text: str, tab: str | None = None) -> dict:
+    """Parse either Snapdeal Ads tab for the date range currently displayed.
+
+    Snapdeal exposes the two tabs (Sponsored Products and CPT Ads Summary) with
+    the same metric layout.  The tab label is included when present so both
+    real readings can be retained independently in the local history.
+    """
     t = _flat(text)
-    m = _need(r"CPT Ads Summary (\d+ \w+, \d{4}) - (\d+ \w+, \d{4}) ([\d,]+) Ad Impressions ([\d,]+) Clicks ([\d,]+) Conversions "
+    m = _need(r"(?:(?:CPT Ads Summary|Sponsored Products)\s+)?(\d+ \w+, \d{4}) - (\d+ \w+, \d{4}) ([\d,]+) Ad Impressions ([\d,]+) Clicks ([\d,]+) Conversions "
               r"([\d,.]+) Sales \(Rs\.\) ([\d,.]+) Spends \(Rs\.\) ([\d.]+) ROI", t, "the Ads summary")
     out = {"range_from": m.group(1), "range_to": m.group(2), "impressions": _num(m.group(3)), "clicks": _num(m.group(4)),
-           "conversions": _num(m.group(5)), "sales": _num(m.group(6)), "spend": _num(m.group(7)), "roi": _num(m.group(8))}
+           "conversions": _num(m.group(5)), "sales": _num(m.group(6)), "spend": _num(m.group(7)), "roi": _num(m.group(8)),
+           "tab": tab or ("cpt_ads" if "CPT Ads Summary" in t else "sponsored_products")}
     w = re.search(r"Rs\. ([\d,.]+) Create Campaign", t)
     if w:
         out["wallet_balance"] = _num(w.group(1))
