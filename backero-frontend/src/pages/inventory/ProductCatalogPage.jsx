@@ -1466,7 +1466,7 @@ function BranchedFormulationEditor({ product, selectedVersionId, setSelectedVers
       ) : (
         <>
           {selected.changeNotes && <p className="text-xs text-slate-400 italic">{selected.changeNotes}</p>}
-          <VersionRowsTable rows={selected.rows || []} refWeight={selected.refWeight} editable={false} />
+          <VersionRowsTable rows={selected.rows || []} refWeight={selected.refWeight} rawMaterials={rawMaterials} editable={false} />
         </>
       )}
     </div>
@@ -1474,28 +1474,72 @@ function BranchedFormulationEditor({ product, selectedVersionId, setSelectedVers
 }
 
 function VersionRowsTable({ rows, refWeight, rawMaterials, onUpdate, onAdd, onRemove, editable }) {
-  const headers = editable ? ['Ingredient', '%', 'Qty (g)', 'Conv. Factor', 'Phase', 'Cost/unit (₹)', ''] : ['Ingredient', '%', 'Qty (g)', 'Conv. Factor', 'Phase', 'Cost/unit (₹)'];
+  const headers = editable
+    ? ['#', 'Code', 'Ingredient', '%', 'Qty', 'Conv. Factor', 'Unit', 'Phase', 'Notes', 'Cost/unit (₹)', 'Cost Contrib.', '']
+    : ['#', 'Code', 'Ingredient', '%', 'Qty', 'Conv. Factor', 'Unit', 'Phase', 'Notes', 'Cost/unit (₹)', 'Cost Contrib.'];
+
+  function matForRow(r) {
+    if (!r.rawMaterialId) return null;
+    return (rawMaterials || []).find(m => m._id === r.rawMaterialId || m._id?.toString() === r.rawMaterialId) || null;
+  }
+
+  // Mirrors the Live formulation table's calcCostContribution(costPrice, qty): cost
+  // is the raw material's per-unit rate, qty is the actual amount used in this batch
+  // (refWeight scaled by % and conv. factor) — not just costPerKg * percentage/100.
+  function rowQty(r) { return (refWeight || 100) * (Number(r.percentage) || 0) / 100 * (Number(r.convFactor) || 1); }
+  function rowCostContrib(r, mat) {
+    const costPrice = mat?.costPerKg || Number(r.costPerKg) || 0;
+    const qty = rowQty(r);
+    if (!costPrice || !qty) return 0;
+    return costPrice * qty;
+  }
+
+  const totalCostContrib = rows.reduce((sum, r) => sum + rowCostContrib(r, matForRow(r)), 0);
+
   return (
     <div>
       <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-[#1b2e4a]">
         <table className="w-full text-xs">
           <thead className="bg-gray-50 dark:bg-[#0f1a2e]">
-            <tr>{headers.map(h => <th key={h} className="px-3 py-2 text-left font-semibold text-gray-500 dark:text-gray-400">{h}</th>)}</tr>
+            <tr>{headers.map((h, idx) => <th key={`${h}-${idx}`} className="px-3 py-2 text-left font-semibold text-gray-500 dark:text-gray-400">{h}</th>)}</tr>
           </thead>
           <tbody>
-            {rows.map((r, i) => (
-              <tr key={i} className="border-t border-gray-100 dark:border-[#1b2e4a]">
-                <td className="px-3 py-1.5">{editable ? <IngredientCell row={r} index={i} rawMaterials={rawMaterials} onUpdate={onUpdate} /> : <span className="text-gray-700 dark:text-gray-300">{r.name}</span>}</td>
-                <td className="px-3 py-1.5">{editable ? <input type="number" value={r.percentage} onChange={e => onUpdate(i, { percentage: e.target.value })} className="input text-xs w-16" /> : `${numF(r.percentage, 1)}%`}</td>
-                <td className="px-3 py-1.5 text-gray-500">{numF((refWeight || 100) * (r.percentage || 0) / 100 * (Number(r.convFactor) || 1), 2)}</td>
-                <td className="px-3 py-1.5">{editable ? <input type="number" step="0.01" value={r.convFactor ?? 1} onChange={e => onUpdate(i, { convFactor: e.target.value })} className="input text-xs w-16" /> : (r.convFactor ?? 1)}</td>
-                <td className="px-3 py-1.5">{editable ? <input value={r.phase || ''} onChange={e => onUpdate(i, { phase: e.target.value })} placeholder="A/B/C" className="input text-xs w-16" /> : (r.phase || '—')}</td>
-                <td className="px-3 py-1.5">{editable ? <input type="number" value={r.costPerKg} onChange={e => onUpdate(i, { costPerKg: e.target.value })} className="input text-xs w-20" /> : `₹${numF(r.costPerKg)}`}</td>
-                {editable && <td className="px-3 py-1.5"><button onClick={() => onRemove(i)} className="text-red-400 hover:text-red-600"><X size={13} /></button></td>}
-              </tr>
-            ))}
+            {rows.map((r, i) => {
+              const mat = matForRow(r);
+              const qty = rowQty(r);
+              const costContrib = rowCostContrib(r, mat);
+              return (
+                <tr key={i} className="border-t border-gray-100 dark:border-[#1b2e4a]">
+                  <td className="px-2 py-1.5 text-gray-400">{i + 1}</td>
+                  <td className="px-3 py-1.5"><span className="font-mono text-[11px] text-gray-500">{mat?.code || mat?.sku || '—'}</span></td>
+                  <td className="px-3 py-1.5">{editable ? <IngredientCell row={r} index={i} rawMaterials={rawMaterials} onUpdate={onUpdate} /> : <span className="text-gray-700 dark:text-gray-300">{r.name}</span>}</td>
+                  <td className="px-3 py-1.5">{editable ? <input type="number" value={r.percentage} onChange={e => onUpdate(i, { percentage: e.target.value })} className="input text-xs w-16" /> : `${numF(r.percentage, 1)}%`}</td>
+                  <td className="px-3 py-1.5 text-gray-500">{numF(qty, 2)}</td>
+                  <td className="px-3 py-1.5">{editable ? <input type="number" step="0.01" value={r.convFactor ?? 1} onChange={e => onUpdate(i, { convFactor: e.target.value })} className="input text-xs w-16" /> : (r.convFactor ?? 1)}</td>
+                  <td className="px-3 py-1.5">{editable ? (
+                    <select value={r.unit || 'g'} onChange={e => onUpdate(i, { unit: e.target.value })} className="input text-xs w-16">
+                      {UNITS.map(u => <option key={u}>{u}</option>)}
+                    </select>
+                  ) : (r.unit || 'g')}</td>
+                  <td className="px-3 py-1.5">{editable ? <input value={r.phase || ''} onChange={e => onUpdate(i, { phase: e.target.value })} placeholder="A/B/C" className="input text-xs w-16" /> : (r.phase || '—')}</td>
+                  <td className="px-3 py-1.5">{editable ? <input value={r.notes || ''} onChange={e => onUpdate(i, { notes: e.target.value })} placeholder="Notes" className="input text-xs w-24" /> : (r.notes || '—')}</td>
+                  <td className="px-3 py-1.5">{editable ? <input type="number" value={r.costPerKg} onChange={e => onUpdate(i, { costPerKg: e.target.value })} className="input text-xs w-20" /> : `₹${numF(mat?.costPerKg || r.costPerKg)}`}</td>
+                  <td className="px-3 py-1.5 text-emerald-600 dark:text-emerald-400 font-semibold">₹{numF(costContrib, 2)}</td>
+                  {editable && <td className="px-3 py-1.5"><button onClick={() => onRemove(i)} className="text-red-400 hover:text-red-600"><X size={13} /></button></td>}
+                </tr>
+              );
+            })}
             {!rows.length && <tr><td colSpan={headers.length} className="px-3 py-6 text-center text-gray-400">No ingredients in this version</td></tr>}
           </tbody>
+          {!!rows.length && (
+            <tfoot>
+              <tr className="border-t border-gray-200 dark:border-[#1b2e4a] font-semibold">
+                <td className="px-3 py-1.5" colSpan={10}>Total</td>
+                <td className="px-3 py-1.5">₹{numF(totalCostContrib, 2)}</td>
+                {editable && <td />}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
       {editable && <button onClick={onAdd} className="btn-secondary text-xs mt-2">+ Add Ingredient</button>}
