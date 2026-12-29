@@ -1,7 +1,22 @@
+const mongoose = require('mongoose');
 const CatalogProduct = require('../models/CatalogProduct');
 const Product = require('../models/Product');
 const { asyncHandler, sendSuccess, sendError } = require('../utils/helpers');
 const { uploadBuffer } = require('../utils/cloudinary');
+
+// A formulation row's rawMaterialId is often a sku string, not a real
+// ObjectId (and is '' for a row that was never linked to a raw material at
+// all — confirmed live: a product with 1 of 13 ingredients unlinked threw
+// "Invalid _id: " on every version clone/update/activate, since Mongoose
+// casts the $or's {_id: rawMaterialId} eagerly even when the other branches
+// would have matched). Only add the _id branch when it's actually a valid
+// ObjectId shape.
+function rawMaterialOrClause(rawMaterialId, name) {
+  const or = [{ sku: rawMaterialId }];
+  if (mongoose.Types.ObjectId.isValid(rawMaterialId)) or.push({ _id: rawMaterialId });
+  if (name) or.push({ name });
+  return or;
+}
 
 // GET /api/catalog/stats
 exports.getStats = asyncHandler(async (req, res) => {
@@ -182,7 +197,6 @@ exports.removeAttachment = asyncHandler(async (req, res) => {
 exports.createFormulationVersion = asyncHandler(async (req, res) => {
   const p = await CatalogProduct.findOne({ _id: req.params.id, organizationId: req.user.organizationId });
   if (!p) return sendError(res, 'Product not found', 404);
-  const { Product } = require('../models');
 
   // Helper: enrich rows with costPerKg from raw materials
   const enrichRows = async (rows) => {
@@ -190,7 +204,7 @@ exports.createFormulationVersion = asyncHandler(async (req, res) => {
       const rm = await Product.findOne({
         organizationId: req.user.organizationId,
         isRawMaterial: true,
-        $or: [{ sku: row.rawMaterialId }, { _id: row.rawMaterialId }, { name: row.name }]
+        $or: rawMaterialOrClause(row.rawMaterialId, row.name)
       });
       return {
         ...row,
@@ -254,12 +268,11 @@ exports.updateFormulationVersion = asyncHandler(async (req, res) => {
 
   // Enrich rows with costPerKg from raw materials database
   if (rows) {
-    const { Product } = require('../models');
-    const enrichedRows = await Promise.all(rows.map(async (row) => {
+      const enrichedRows = await Promise.all(rows.map(async (row) => {
       const rm = await Product.findOne({
         organizationId: req.user.organizationId,
         isRawMaterial: true,
-        $or: [{ sku: row.rawMaterialId }, { _id: row.rawMaterialId }, { name: row.name }]
+        $or: rawMaterialOrClause(row.rawMaterialId, row.name)
       });
       return {
         ...row,
@@ -290,12 +303,11 @@ exports.activateFormulationVersion = asyncHandler(async (req, res) => {
   if (!version) return sendError(res, 'Version not found', 404);
 
   // Enrich rows with costPerKg from raw materials before activating
-  const { Product } = require('../models');
   const enrichedRows = await Promise.all(version.rows.map(async (row) => {
     const rm = await Product.findOne({
       organizationId: req.user.organizationId,
       isRawMaterial: true,
-      $or: [{ sku: row.rawMaterialId }, { _id: row.rawMaterialId }, { name: row.name }]
+      $or: rawMaterialOrClause(row.rawMaterialId, row.name)
     });
     return {
       ...row,
@@ -485,7 +497,7 @@ exports.getCogsBreakdown = asyncHandler(async (req, res) => {
       const rm = await Product.findOne({
         organizationId: req.user.organizationId,
         isRawMaterial: true,
-        $or: [{ sku: row.rawMaterialId }, { _id: row.rawMaterialId }]
+        $or: rawMaterialOrClause(row.rawMaterialId)
       });
       if (rm) cost = rm.costPrice || 0;
     }
