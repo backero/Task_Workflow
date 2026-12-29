@@ -659,18 +659,24 @@ const WEEKLY_DAILY_METRICS = {
   amazon: {
     orders: ['business_reports.units_ordered', 'orders.units_ordered_today'],
     sales: ['business_reports.ordered_product_sales', 'sales.ordered_product_sales_today', 'sales.today_global_sales'],
-  // impressions/clicks previously read ads.views/ads.clicks, but those are Flipkart Ads'
   },
+  // impressions/clicks previously read ads.views/ads.clicks, but those are Flipkart Ads'
   // own rolling report-period totals (same range as the Ads tab's "Range Label", re-captured
   // every day), not a single day's figure — summing 7 of them inflated the week ~7x. There is
   // no genuine daily organic clicks figure in the capture, so clicks/CTR stay unavailable
   // rather than pairing a real daily impressions count with a non-daily clicks count.
   flipkart: { orders: ['home.new_orders'], sales: ['home.sales_today'], impressions: ['home.impressions_latest'] },
+  // home.daily_orders/home.daily_views turned out to actually be Meesho's *previous* completed
+  // day's figures, not today's (confirmed live 2026-12-28 — home.daily_views exactly matched
+  // the Business Dashboard's "Yesterday" total). business_overview_yesterday.* is read by
+  // explicitly clicking "Yesterday" and is filed under the real calendar date it covers (see
+  // sellerHistory.service.js#archiveMeeshoYesterdayOverview), so it's the only Meesho source
+  // trustworthy enough to key a specific day's row by — no home.* fallback, since silently
+  // reusing the mislabeled figure would reintroduce the same bug under a different name.
   meesho: {
     orders: ['business_overview_yesterday.orders', 'home.daily_orders'],
     sales: ['business_overview_yesterday.sales'],
-    impressions: ['business_overview_yesterday.views', 'home.daily_views'],
-    clicks: ['business_overview_yesterday.clicks'],
+    impressions: ['business_overview_yesterday.views', 'home.daily_views'], clicks: ['business_overview_yesterday.clicks'],
   },
   snapdeal: {},
 };
@@ -719,6 +725,10 @@ const currentIstMonday = () => {
 
 const weeklyPlatformSummary = (platform, snapshots, dates) => {
   const configured = WEEKLY_DAILY_METRICS[platform] || {};
+  // Meesho's Home card labels its previous completed day's figures as
+  // "daily". Older captures predate the explicit Yesterday reader, so map
+  // those verified values to their actual business date. Newer explicit
+  // Yesterday records already use the correct date and are left untouched.
   const datedSnapshots = platform === 'meesho'
     ? snapshots.map((snapshot) => {
       const metrics = snapshot.metrics || {};
@@ -733,10 +743,19 @@ const weeklyPlatformSummary = (platform, snapshots, dates) => {
   const daily = dates.map((date) => {
     const snapshot = byDate.get(date);
     if (!snapshot) return { date, captured: false, metrics: {} };
+    const metrics = Object.fromEntries(Object.entries(configured).map(([metric, paths]) => [metric, numberMetric(snapshot, paths)]));
+    // Derive rates only when both daily numerator and denominator are from the
+    // same seller capture. Never calculate from rolling report totals.
+    if (Number.isFinite(metrics.impressions) && Number.isFinite(metrics.clicks) && metrics.impressions > 0) {
+      metrics.ctr = (metrics.clicks / metrics.impressions) * 100;
+    }
+    if (Number.isFinite(metrics.orders) && Number.isFinite(metrics.clicks) && metrics.clicks > 0) {
+      metrics.cvr = (metrics.orders / metrics.clicks) * 100;
+    }
     return {
       date, captured: true, capturedAt: snapshot.capturedAt, source: snapshot.source,
       state: snapshot.data?.status?.state || snapshot.data?.status || 'ok',
-      metrics: Object.fromEntries(Object.entries(configured).map(([metric, paths]) => [metric, numberMetric(snapshot, paths)])),
+      metrics,
     };
   });
   const total = (metric) => {
@@ -746,10 +765,15 @@ const weeklyPlatformSummary = (platform, snapshots, dates) => {
   };
   const impressions = total('impressions');
   const clicks = total('clicks');
+  const dailyCvr = daily.map((point) => point.metrics.cvr).filter((value) => Number.isFinite(value));
   return {
     platform,
     coverage: { capturedDays: datedSnapshots.length, expectedDays: dates.length, missingDates: dates.filter((date) => !byDate.has(date)), latestCapturedAt: datedSnapshots.at(-1)?.capturedAt || null },
-    metrics: { orders: total('orders'), sales: total('sales'), impressions, clicks, ctr: impressions && clicks != null ? (clicks / impressions) * 100 : null, cvr: null },
+    metrics: {
+      orders: total('orders'), sales: total('sales'), impressions, clicks,
+      ctr: impressions && clicks != null ? (clicks / impressions) * 100 : null,
+      cvr: dailyCvr.length ? (dailyCvr.reduce((sum, value) => sum + value, 0) / dailyCvr.length) : null,
+    },
     metricNotes: {
       ctr: impressions && clicks != null ? 'Calculated from captured daily clicks divided by captured daily impressions.' : 'Unavailable: this platform has no compatible captured daily clicks and impressions.',
       cvr: 'Unavailable: current captured data has no compatible daily conversion numerator and denominator.',

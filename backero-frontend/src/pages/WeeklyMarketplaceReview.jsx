@@ -89,7 +89,10 @@ export default function WeeklyMarketplaceReview() {
   });
   const data = reviewQuery.data;
   const displayed = data?.platforms || [];
-  const tableRows = useMemo(() => displayed.flatMap((review) => review.daily.map((day) => ({ key: `${review.platform}-${day.date}`, platform: review.platform, ...day }))), [displayed]);
+  // Calendar-first evidence: every date is followed by the same marketplace rows.
+  const tableRows = useMemo(() => displayed
+    .flatMap((review) => review.daily.map((day) => ({ key: `${day.date}-${review.platform}`, platform: review.platform, ...day })))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.platform.localeCompare(b.platform)), [displayed]);
   const moveWeek = (offset) => setWeekStart((value) => addDays(value, offset * 7));
   const columns = [
     { title: 'Date', dataIndex: 'date', width: 156, render: (value) => fullDate(value) },
@@ -99,6 +102,8 @@ export default function WeeklyMarketplaceReview() {
     { title: 'Sales', key: 'sales', align: 'right', render: (_, row) => metric(row.metrics?.sales, inr) },
     { title: 'Impressions', key: 'impressions', align: 'right', render: (_, row) => metric(row.metrics?.impressions) },
     { title: 'Clicks', key: 'clicks', align: 'right', render: (_, row) => metric(row.metrics?.clicks) },
+    { title: 'CTR', key: 'ctr', align: 'right', render: (_, row) => pct(row.metrics?.ctr) },
+    { title: 'CVR', key: 'cvr', align: 'right', render: (_, row) => pct(row.metrics?.cvr) },
     { title: 'Source', dataIndex: 'source', width: 145, render: (value) => value || '—' },
   ];
   return <main style={{ padding: 'clamp(16px, 2.3vw, 32px)', maxWidth: 1500, margin: '0 auto' }}>
@@ -130,8 +135,8 @@ export default function WeeklyMarketplaceReview() {
       <Alert type="info" showIcon style={{ marginBottom: 16 }} title="Metric integrity" description={data?.note} />
       {displayed.length ? displayed.map((review) => <PlatformReview key={review.platform} review={review} selected={platform} />) : <Empty description="No marketplace platform is selected." />}
       <Card title="Day-wise capture evidence" style={{ marginTop: 18 }}>
-        <Paragraph type="secondary">Each row is a stored seller capture for this calendar week. Blank metrics mean the seller platform did not provide a compatible daily measure.</Paragraph>
-        <Table columns={columns} dataSource={tableRows} pagination={false} scroll={{ x: 980 }} size="small" locale={{ emptyText: 'No stored captures for this week.' }} />
+        <Paragraph type="secondary">Seven calendar dates are shown for every selected marketplace. “Unavailable” means the seller panel did not provide that daily metric; it is never replaced with a guessed zero.</Paragraph>
+        <Table columns={columns} dataSource={tableRows} pagination={false} scroll={{ x: 1180 }} size="small" locale={{ emptyText: 'No stored captures for this week.' }} />
       </Card>
       <Card title="Next-week discussion" style={{ marginTop: 18, background: '#fffdf5', borderColor: '#f0dfad' }}>
         <Text strong>Plan after reviewing actuals</Text>
