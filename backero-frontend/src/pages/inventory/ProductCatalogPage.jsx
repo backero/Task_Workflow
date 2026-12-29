@@ -1542,6 +1542,13 @@ function VersionRowsTable({ rows, refWeight, rawMaterials, onUpdate, onAdd, onRe
           )}
         </table>
       </div>
+      {!!rows.length && (
+        <div className="grid grid-cols-3 gap-4 bg-slate-900 text-white rounded-2xl px-6 py-4 mt-3">
+          <div><p className="text-[11px] text-slate-300">Total Formulation Cost</p><p className="text-lg font-bold">₹{numF(totalCostContrib)}</p></div>
+          <div><p className="text-[11px] text-slate-300">Reference Weight</p><p className="text-lg font-bold">{refWeight} g</p></div>
+          <div><p className="text-[11px] text-slate-300">Cost Per Unit</p><p className="text-lg font-bold">₹{numF((refWeight || 0) > 0 ? totalCostContrib / refWeight : 0, 4)}</p></div>
+        </div>
+      )}
       {editable && <button onClick={onAdd} className="btn-secondary text-xs mt-2">+ Add Ingredient</button>}
     </div>
   );
