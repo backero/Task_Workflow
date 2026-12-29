@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const CatalogProduct = require('../models/CatalogProduct');
 const Product = require('../models/Product');
-const { asyncHandler, sendSuccess, sendError } = require('../utils/helpers');
+const { asyncHandler, sendSuccess, sendError, generateNextRawMaterialSku } = require('../utils/helpers');
 const { uploadBuffer } = require('../utils/cloudinary');
 
 // A formulation row's rawMaterialId is often a sku string, not a real
@@ -451,8 +451,7 @@ exports.resolveIngredients = asyncHandler(async (req, res) => {
 
     let isNew = false;
     if (!mat) {
-      const count = await Product.countDocuments({ organizationId: orgId, isRawMaterial: true });
-      const sku = 'RM-' + String(count + 1).padStart(4, '0');
+      const sku = await generateNextRawMaterialSku(Product, orgId);
       mat = await Product.create({
         organizationId: orgId,
         name,

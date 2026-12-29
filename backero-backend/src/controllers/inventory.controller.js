@@ -1,7 +1,7 @@
 const Product = require('../models/Product');
 const StockMovement = require('../models/StockMovement');
 const ActivityLog = require('../models/ActivityLog');
-const { asyncHandler, sendSuccess, sendError, paginate, paginateResponse } = require('../utils/helpers');
+const { asyncHandler, sendSuccess, sendError, paginate, paginateResponse, generateNextRawMaterialSku } = require('../utils/helpers');
 const { STOCK_MOVEMENT_TYPES, SOCKET_EVENTS } = require('../utils/constants');
 const { notifyIfLowStockCrossed } = require('../services/inventory.service');
 
@@ -328,17 +328,7 @@ exports.createRawMaterial = asyncHandler(async (req, res) => {
   });
   if (existing) return sendError(res, `A raw material named "${existing.name}" already exists (${existing.sku})`, 400);
 
-  // Auto-generate RM-xxxx SKU — derived from the highest existing number, not
-  // the current document count: once any raw material is ever deleted, count
-  // permanently undercounts the next free number and collides with a
-  // survivor forever (confirmed live: 219 docs but highest used was 222,
-  // so count+1 kept regenerating the already-taken RM-0220 on every attempt).
-  const existingSkus = await Product.find({ organizationId: req.user.organizationId, isRawMaterial: true }).select('sku').lean();
-  const highestNum = existingSkus.reduce((max, p) => {
-    const n = parseInt(String(p.sku || '').replace(/\D/g, ''), 10);
-    return Number.isFinite(n) && n > max ? n : max;
-  }, 0);
-  const sku = 'RM-' + String(highestNum + 1).padStart(4, '0');
+  const sku = await generateNextRawMaterialSku(Product, req.user.organizationId);
 
   const batches = [];
   if (parseFloat(initialStock) > 0) {

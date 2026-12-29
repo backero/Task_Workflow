@@ -84,6 +84,19 @@ const asyncHandler = (fn) => (req, res, next) => {
   Promise.resolve(fn(req, res, next)).catch(next);
 };
 
+// Derives the next RM-#### SKU from the highest number actually in use, not from a
+// document count — count goes stale (and starts colliding with existing SKUs) the
+// moment any raw material is ever deleted. Callers pass their own Product model to
+// avoid a circular require between utils and models.
+const generateNextRawMaterialSku = async (Product, organizationId) => {
+  const existingSkus = await Product.find({ organizationId, isRawMaterial: true }).select('sku').lean();
+  const highestNum = existingSkus.reduce((max, p) => {
+    const n = parseInt(String(p.sku || '').replace(/\D/g, ''), 10);
+    return Number.isFinite(n) && n > max ? n : max;
+  }, 0);
+  return 'RM-' + String(highestNum + 1).padStart(4, '0');
+};
+
 const sendSuccess = (res, data, message = 'Success', statusCode = 200) => {
   res.status(statusCode).json({ success: true, message, ...data });
 };
@@ -107,4 +120,5 @@ module.exports = {
   asyncHandler,
   sendSuccess,
   sendError,
+  generateNextRawMaterialSku,
 };
