@@ -62,14 +62,44 @@ def parse_business_overview(text: str) -> dict:
         r"Total Views ([\d,]+) ([\d.]+)% Total Clicks ([\d,]+) ([\d.]+)% Total Orders ([\d,]+) ([\d.]+)% "
         r"Conversion Rate ([\d.]+)% ([\d.]+)% Total Sales ₹([\d,.]+) ([\d.]+)% Return Percentage ([\d.]+)",
         t, "the Business Overview totals")
+    conversion_pct = _num(m.group(7))
+    # Meesho occasionally renders the percentage-change figure in the
+    # conversion-rate slot after a dashboard range refresh. A conversion rate
+    # above 100% is not valid for views/orders, so use the captured totals
+    # rather than publishing an impossible value.
+    if conversion_pct is not None and conversion_pct > 100 and _num(m.group(1)):
+        conversion_pct = round((_num(m.group(5)) / _num(m.group(1))) * 100, 4)
     return {
         "views": _num(m.group(1)), "views_change_pct": _num(m.group(2)),
         "clicks": _num(m.group(3)), "clicks_change_pct": _num(m.group(4)),
         "orders": _num(m.group(5)), "orders_change_pct": _num(m.group(6)),
-        "conversion_pct": _num(m.group(7)), "conversion_change_pct": _num(m.group(8)),
+        "conversion_pct": conversion_pct, "conversion_change_pct": _num(m.group(8)),
         "sales": _num(m.group(9)), "sales_change_pct": _num(m.group(10)),
         "return_pct": _num(m.group(11)),
     }
+
+
+def read_yesterday_overview(page) -> dict:
+    """Click the "Yesterday" quick-filter on Business Dashboard (already open on this page) and parse
+    the same Total Views/Clicks/Orders/Sales block, now scoped to exactly one completed calendar day.
+
+    Confirmed live (2026-12-28): parse_business_overview's default/last-selected range can be any
+    custom multi-day window (e.g. an 8-day span), making it unsafe to treat as a single day's figure
+    — this was silently stored as "today's" data for weeks before being caught (the owner noticed the
+    seller panel showing an 8-day "738" that exactly matched our captured sales figure). "Yesterday" is
+    the most recent range Meesho's own UI can show that is both a single day and fully completed (there
+    is no "Today" quick-filter — today's own numbers are still accruing). Returns the parsed metrics
+    plus for_date (the actual calendar date this covers, IST, as YYYY-MM-DD) so the caller can file it
+    under the correct day rather than the day it happened to be read on."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    page.get_by_text("Yesterday", exact=True).first.click(timeout=15_000)
+    page.wait_for_timeout(3_000)
+    data = parse_business_overview(page.inner_text("body"))
+    yesterday_ist = (datetime.now(ZoneInfo("Asia/Kolkata")) - timedelta(days=1)).strftime("%Y-%m-%d")
+    data["for_date"] = yesterday_ist
+    return data
 
 
 def parse_payments(text: str) -> dict:
@@ -257,6 +287,23 @@ def read_in_open_browser(ctx, db_path: str) -> dict[str, str]:
                 if attempt == 1:
                     page.wait_for_timeout(3_000)
 
+    def step_yesterday_overview() -> None:
+        # Must run right after the "business_overview" step above, while still on the Business
+        # Dashboard page — read_yesterday_overview clicks a filter on the current page, it doesn't navigate.
+        area = "business_overview_yesterday"
+        for attempt in (1, 2):
+            try:
+                metrics = read_yesterday_overview(page)
+                store_metrics(conn, area, metrics, now)
+                conn.commit()
+                results[area] = "ok"
+                return
+            except Exception as exc:  # noqa: BLE001
+                conn.rollback()
+                results[area] = f"failed: {str(exc).splitlines()[0][:160]}"
+                if attempt == 1:
+                    page.wait_for_timeout(3_000)
+
     def products() -> None:
         try:
             _open_nav(page, NAV_BUSINESS_DASHBOARD, expect=r"All \(\d+\) Low Orders")
@@ -301,6 +348,7 @@ def read_in_open_browser(ctx, db_path: str) -> dict[str, str]:
     page.wait_for_timeout(3_000)
     step("home", ('Home',), parse_home)
     step("business_overview", (NAV_BUSINESS_DASHBOARD,), parse_business_overview, r"Total Views")
+    step_yesterday_overview()
     products()
     pricing()
     step("payments", (NAV_PAYMENTS,), parse_payments, r"Upcoming Payments")

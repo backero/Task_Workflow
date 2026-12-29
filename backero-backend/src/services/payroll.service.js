@@ -261,7 +261,9 @@ async function finalizePeriod(organizationId, actorUserId, periodId) {
 }
 
 async function listRecordsForEmployee(organizationId, employeeId) {
-  return PayrollRecord.find({ organizationId, employeeId }).sort({ createdAt: -1 });
+  return PayrollRecord.find({ organizationId, employeeId })
+    .sort({ createdAt: -1 })
+    .populate('payrollPeriodId', 'periodStart periodEnd');
 }
 
 /** Every record in a period, joined to its Employee for display, each

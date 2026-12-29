@@ -1,12 +1,26 @@
 // jiSECURE Smart Office webhook receiver — the jiSECURE XS1000 (and any
 // other XS-series reader) doesn't talk to us directly like the ZKTeco/eSSL
 // ADMS integration does; it reports to jiSECURE's own cloud ("Smart
-// Office"), which then POSTs a signed webhook here on every punch. Built
-// against the documented contract at
-// https://xs.jisecure.com/attendance/default/integrations#webhook — not yet
-// validated against a real device/account (no device purchased at the time
-// of writing), so expect a short calibration pass once real traffic arrives
-// (same caveat admsPush.service.js notes for its own integration).
+// Office"), which then POSTs a webhook here on every punch. Calibrated
+// 2026-12-22 against a real "Test Webhook" send from a live Backero
+// jiSECURE account — the previous version of this file was written purely
+// from jiSECURE's docs page and both its auth scheme and payload shape
+// turned out to differ from what actually arrives:
+//   - No HMAC signature exists. jiSECURE sends the webhook's own configured
+//     "Secret Key"/Access Key verbatim, either as `Authorization: Bearer
+//     <key>` or as `x-webhook-secret: <key>` (observed both across retries
+//     of the same send) — so this just does a constant-time string compare
+//     against JISECURE_WEBHOOK_SECRET, not an HMAC digest.
+//   - The payload is flat, not nested under `data`, and carries no `event`
+//     field — just {emp_code, company_id, type_id, created_on}, with
+//     type_id matching the webhook's own Trigger Type dropdown values seen
+//     in Smart Office (In=0, Out=1). A separate webhook must be registered
+//     per trigger type on jiSECURE's side (its UI has no combined option),
+//     both pointed at this same endpoint.
+//   - created_on is "YYYY-MM-DD HH:MM:SS" IST with no offset marker (same
+//     shape jiSECURE's own dashboard displays), not UTC — parsed with an
+//     explicit +05:30 below so it isn't silently misread as UTC and shifted
+//     5.5 hours.
 //
 // Single-tenant by design: unlike the ADMS integration (which identifies an
 // org via the device's own serial number baked into BiometricDevice), this
@@ -19,10 +33,7 @@ const crypto = require('crypto');
 const Employee = require('../models/Employee');
 const { ingestEvent } = require('./attendanceIngest.service');
 
-const EVENT_TO_TYPE = {
-  'attendance.checkin': 'CHECK_IN',
-  'attendance.checkout': 'CHECK_OUT',
-};
+const TYPE_ID_TO_EVENT = { 0: 'CHECK_IN', 1: 'CHECK_OUT' };
 
 function fail(status, message) {
   const err = new Error(message);
@@ -30,25 +41,25 @@ function fail(status, message) {
   return err;
 }
 
-/** Constant-time HMAC-SHA256 check over the exact bytes jiSECURE signed
- * (rawBody, captured by server.js's express.json `verify` hook before JSON
- * parsing) — never re-serialize req.body for this: re-stringifying JSON can
- * byte-differ from what was actually signed (key order, whitespace) and
- * silently break verification. */
-function verifySignature(rawBody, signatureHeader, secret) {
-  if (!signatureHeader || !rawBody) return false;
-  const expected = crypto.createHmac('sha256', secret).update(rawBody).digest('hex');
-  const expectedBuf = Buffer.from(expected, 'utf8');
-  const actualBuf = Buffer.from(String(signatureHeader), 'utf8');
+/** jiSECURE sends its webhook's configured secret verbatim (no HMAC) as
+ * either an `Authorization: Bearer <secret>` or `x-webhook-secret: <secret>`
+ * header — accept whichever arrives. Constant-time compare since this is a
+ * credential check. */
+function verifySecret(headers, secret) {
+  const bearerMatch = /^Bearer\s+(.+)$/i.exec(headers?.authorization || '');
+  const candidate = bearerMatch ? bearerMatch[1] : headers?.['x-webhook-secret'];
+  if (!candidate) return false;
+  const expectedBuf = Buffer.from(String(secret), 'utf8');
+  const actualBuf = Buffer.from(String(candidate), 'utf8');
   if (expectedBuf.length !== actualBuf.length) return false;
   return crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
-/** jiSECURE's emp_code is whatever we gave it when pushing the employee
- * directory via their /api/employee/add — matched here against our own
- * employeeCode first (the natural choice if emp_code was set to that),
- * falling back to biometricDeviceId for an employee enrolled under a
- * separate device PIN instead. */
+/** jiSECURE's emp_code is whatever was entered as the employee's code on
+ * jiSECURE's own side — matched here against our own employeeCode first
+ * (the natural choice if emp_code was set to that), falling back to
+ * biometricDeviceId for an employee enrolled under a separate device PIN
+ * instead. */
 async function resolveEmployee(organizationId, empCode) {
   return Employee.findOne({
     organizationId, deletedAt: null, $or: [{ employeeCode: empCode }, { biometricDeviceId: empCode }],
@@ -56,36 +67,34 @@ async function resolveEmployee(organizationId, empCode) {
 }
 
 /** @returns {Promise<{matched: boolean, wasNewlyInserted: boolean}>} */
-async function handleWebhook(rawBody, signatureHeader, payload, { io } = {}) {
+async function handleWebhook(headers, payload, { io } = {}) {
   const secret = process.env.JISECURE_WEBHOOK_SECRET;
   const organizationId = process.env.JISECURE_ORGANIZATION_ID;
   if (!secret || !organizationId) {
     throw fail(503, 'jiSECURE integration is not configured on this server yet.');
   }
-  if (!verifySignature(rawBody, signatureHeader, secret)) {
+  if (!verifySecret(headers, secret)) {
     throw fail(401, 'Invalid webhook signature.');
   }
 
-  const eventType = EVENT_TO_TYPE[payload?.event];
+  const eventType = TYPE_ID_TO_EVENT[Number(payload?.type_id)];
   if (!eventType) {
-    throw fail(422, `Unrecognized or missing event type: ${payload?.event}`);
+    throw fail(422, `Unrecognized or missing type_id: ${payload?.type_id}`);
   }
 
-  const empCode = payload?.data?.emp_code;
-  const punchTime = payload?.data?.punch_time;
-  if (!empCode || !punchTime) {
-    throw fail(422, 'data.emp_code and data.punch_time are required.');
+  const empCode = payload?.emp_code;
+  const createdOn = payload?.created_on;
+  if (!empCode || !createdOn) {
+    throw fail(422, 'emp_code and created_on are required.');
   }
-  // jiSECURE's punch_time is "YYYY-MM-DD HH:MM:SS" with no timezone marker —
-  // the top-level `timestamp` field does carry one (+05:30), but data.punch_time
-  // is the field documented as the actual punch time, so that's what's parsed.
-  const eventTimestamp = new Date(punchTime.replace(' ', 'T'));
+  // "YYYY-MM-DD HH:MM:SS" IST, no offset marker — see header comment.
+  const eventTimestamp = new Date(`${createdOn.replace(' ', 'T')}+05:30`);
   if (Number.isNaN(eventTimestamp.getTime())) {
-    throw fail(422, 'data.punch_time is not a valid date.');
+    throw fail(422, 'created_on is not a valid date.');
   }
 
   const employee = await resolveEmployee(organizationId, empCode);
-  const dedupeKey = `jisecure:${empCode}:${payload.event}:${punchTime}`;
+  const dedupeKey = `jisecure:${empCode}:${payload.type_id}:${createdOn}`;
 
   const { wasNewlyInserted } = await ingestEvent(organizationId, {
     deviceEmployeeRef: empCode,
@@ -100,4 +109,4 @@ async function handleWebhook(rawBody, signatureHeader, payload, { io } = {}) {
   return { matched: !!employee, wasNewlyInserted };
 }
 
-module.exports = { verifySignature, handleWebhook };
+module.exports = { verifySecret, handleWebhook };

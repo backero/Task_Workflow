@@ -20,7 +20,11 @@ const errorHandler = (err, req, res, next) => {
   // Mongoose duplicate key
   if (err.code === 11000) {
     statusCode = 409;
-    const field = Object.keys(err.keyValue)[0];
+    // Most compound unique indexes are {organizationId, <real field>} — the
+    // tenant scope, not organizationId itself, is almost never the actual
+    // duplicate, so skip it when picking which field name to report.
+    const keys = Object.keys(err.keyValue || {});
+    const field = keys.find((key) => key !== 'organizationId') || keys[0] || 'Value';
     message = `${field} already exists.`;
   }
 

@@ -17,11 +17,37 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from dotenv import load_dotenv  # noqa: E402
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 
+import json
+import urllib.request
+
 from app.engine import metrics  # noqa: E402
 from app import database as db  # noqa: E402
 from mongo_sync import upsert_overview  # noqa: E402
 
 INTERVAL_S = int(sys.argv[1]) if len(sys.argv) > 1 else 60
+
+
+def trigger_immediate_archive():
+    """Ask the backend to archive today's mirror right now instead of waiting
+    for its 4-hourly cron — Snapdeal's seller-panel session has been observed
+    to last as little as 2-13 minutes, so a capture that lands here can be
+    gone again before the next scheduled archive run ever sees it."""
+    secret = os.environ.get('INTERNAL_SYNC_SECRET')
+    if not secret:
+        return
+    try:
+        req = urllib.request.Request(
+            'http://localhost:5000/api/internal/archive-seller-history',
+            data=b'{}', method='POST',
+            headers={'Content-Type': 'application/json', 'x-internal-secret': secret},
+        )
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            body = json.loads(resp.read())
+            saved = (body.get('snapdeal') or {}).get('saved', 0)
+            if saved:
+                print(f"[watchdog] archived into today's history ({saved})", flush=True)
+    except Exception as exc:
+        print(f"[watchdog] immediate archive trigger failed: {exc}", flush=True)
 
 
 def sync_once():
@@ -41,6 +67,7 @@ def sync_once():
     upsert_overview("snapdeal", data)
     from app.mirror import sync_mirror
     sync_mirror(db.DB)
+    trigger_immediate_archive()
     panel = data.get("panel") or {}
     print(f"[watchdog] listings={data.get('listings')} sales_completed={panel.get('sales_completed')} orders_processed={panel.get('orders_processed')}", flush=True)
 

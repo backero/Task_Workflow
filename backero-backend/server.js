@@ -72,6 +72,7 @@ const remainderRoutes         = require('./src/routes/remainder.routes');
 const waChatsRoutes           = require('./src/routes/waChats.routes');
 const admsPushRoutes          = require('./src/routes/admsPush.routes');
 const jisecureRoutes          = require('./src/routes/jisecure.routes');
+const internalSyncRoutes      = require('./src/routes/internalSync.routes');
 const clientJourneyRoutes     = require('./src/routes/clientJourney.routes');
 const whatsappMessagesRoutes  = require('./src/routes/whatsappMessages.routes');
 const leadsRoutes             = require('./src/routes/leads.routes');
@@ -287,6 +288,7 @@ app.use('/iclock', admsPushRoutes);
 // reason: it can't send our JWT, trust comes from HMAC signature instead.
 // See jisecure.routes.js.
 app.use('/jisecure', jisecureRoutes);
+app.use('/api/internal', internalSyncRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {

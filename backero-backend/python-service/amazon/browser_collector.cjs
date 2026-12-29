@@ -190,7 +190,7 @@ function scrollSalesTrafficTable(scrollLeft) {
 
 function salesTrafficTableSlice() {
   const script = `(() => {
-    const validHeader = /^(Date|Sessions - Total|Page Views - Total|Unit Session Percentage)$/;
+    const validHeader = /^(Date|Sessions - Total|Page Views - Total|Unit Session Percentage|Order Item Session Percentage)$/;
     const container = Array.from(document.querySelectorAll('div')).find((element) =>
       element.children.length >= 2 && element.innerText.includes('Ordered Product Sales')
       && element.innerText.includes('Sessions - Total'));
@@ -200,8 +200,16 @@ function salesTrafficTableSlice() {
       return rect.width > 0 && rect.height > 0 && rect.y > 150 && rect.y < window.innerHeight + 80;
     };
     const textOf = (element) => String(element.innerText || '').replace(/\\s+/g, ' ').trim();
-    const cells = Array.from(container.querySelectorAll('a, div')).filter((element) =>
-      visible(element) && element.children.length === 0 && textOf(element))
+    // Amazon renders the horizontally scrolled traffic cells in a sibling
+    // virtual layer, not inside the left-side container. Use the report grid's
+    // bounding rectangle to collect both layers while excluding page chrome.
+    const gridRect = container.getBoundingClientRect();
+    const inGrid = (element) => {
+      const rect = element.getBoundingClientRect();
+      return visible(element) && rect.y >= gridRect.y - 4 && rect.y <= gridRect.bottom + 4;
+    };
+    const cells = Array.from(document.querySelectorAll('a, div')).filter((element) =>
+      inGrid(element) && element.children.length === 0 && textOf(element))
       .map((element) => { const rect = element.getBoundingClientRect(); return { text: textOf(element), x: Math.round(rect.x), y: Math.round(rect.y) }; });
     const headers = Array.from(document.querySelectorAll('*')).filter((element) => {
       const text = textOf(element); return visible(element) && validHeader.test(text);
@@ -216,14 +224,23 @@ function enrichSalesTrafficRows(rows) {
   // Seller Central virtualises the right-hand traffic columns. Read only the
   // cells presently rendered after a horizontal scroll, and join them to the
   // matching visible date. Missing cells stay absent rather than becoming 0.
-  if (!rows.length || !scrollSalesTrafficTable(1300)) return rows;
+  // The report grid is virtualised.  On the current Seller Central layout the
+  // traffic columns begin around 900px; scrolling much farther can move them
+  // out of the visible window again.  Use an adaptive position and keep the
+  // captured rows unchanged if Amazon renders a different layout.
+  if (!rows.length || !scrollSalesTrafficTable(950)) return rows;
   browser('wait', '350');
   const slice = salesTrafficTableSlice();
   const headers = [...new Map((slice.headers || []).map((header) => [header.x, header])).values()];
   const byDate = new Map(rows.map((row) => [row.date, row]));
-  for (const visibleRow of visualRows(slice.cells)) {
+  const visibleRows = visualRows(slice.cells);
+  for (let rowIndex = 0; rowIndex < visibleRows.length; rowIndex += 1) {
+    const visibleRow = visibleRows[rowIndex];
     const dateCell = visibleRow.cells.find((cell) => reportDateToIso(cell.text));
-    const row = dateCell && byDate.get(reportDateToIso(dateCell.text));
+    // Amazon does not keep the Date column frozen while the traffic columns
+    // are visible. When the date cell is off-screen, the virtual grid still
+    // preserves row order, so safely align the visible row by index.
+    const row = dateCell ? byDate.get(reportDateToIso(dateCell.text)) : rows[rowIndex];
     if (!row) continue;
     for (const cell of visibleRow.cells) {
       const header = headers.reduce((closest, candidate) =>
@@ -233,6 +250,7 @@ function enrichSalesTrafficRows(rows) {
       if (header.text === 'Sessions - Total') row.sessions = amount;
       if (header.text === 'Page Views - Total') row.pageViews = amount;
       if (header.text === 'Unit Session Percentage') row.unitSessionPercentage = amount;
+      if (header.text === 'Order Item Session Percentage') row.orderItemSessionPercentage = amount;
     }
   }
   scrollSalesTrafficTable(0);

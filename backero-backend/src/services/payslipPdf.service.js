@@ -65,6 +65,21 @@ function lopDays(snap) {
   return snap.unpaidDays ?? 0;
 }
 
+/** Days actually worked — GENERATED snapshots (from live attendance) carry
+ * presentDays directly; IMPORTED snapshots (Excel upload) only have
+ * fullDays/halfDays, so built from those instead. */
+function presentDaysFor(snap) {
+  if (snap.presentDays != null) return snap.presentDays + (snap.halfDays || 0) * 0.5;
+  return (snap.fullDays || 0) + (snap.halfDays || 0) * 0.5;
+}
+
+/** Total days in the pay period — GENERATED snapshots carry totalDays
+ * directly; IMPORTED snapshots only have paidDays + unpaidDays. */
+function totalDaysFor(snap) {
+  if (snap.totalDays != null) return snap.totalDays;
+  return (snap.paidDays || 0) + (snap.unpaidDays || 0);
+}
+
 /** `organization`, `employee`, `period`, `record` are plain objects. All loaded/validated
  * by the caller — see payroll.controller.js#downloadSlip. */
 async function generatePayslipPDF({ organization, employee, department, designation, period, record }) {
@@ -117,12 +132,14 @@ async function generatePayslipPDF({ organization, employee, department, designat
     ly = lineItem(doc, 'Designation', designation?.title || '—', col1X, ly, colW);
     ly = lineItem(doc, 'Department', department?.name || '—', col1X, ly, colW);
     ly = lineItem(doc, 'Location', employee.location || '—', col1X, ly, colW);
+    ly = lineItem(doc, 'Present Days', String(presentDaysFor(snap)), col1X, ly, colW);
     ly = lineItem(doc, 'LOP', String(lopDays(snap)), col1X, ly, colW);
     let ly2 = y;
     ly2 = lineItem(doc, 'Employee ID', employee.employeeCode || '—', col2X, ly2, col2W);
     ly2 = lineItem(doc, 'Bank Name', employee.bankName || '—', col2X, ly2, col2W);
     ly2 = lineItem(doc, 'Bank Account Number', employee.bankAccountNumber || '—', col2X, ly2, col2W);
     ly2 = lineItem(doc, 'PAN', employee.pan || '—', col2X, ly2, col2W);
+    ly2 = lineItem(doc, 'Total Days', String(totalDaysFor(snap)), col2X, ly2, col2W);
     y = Math.max(ly, ly2, y + photoSize + 6) + 10;
 
     doc.moveTo(40, y).lineTo(40 + CONTENT_W, y).stroke(C.border);
