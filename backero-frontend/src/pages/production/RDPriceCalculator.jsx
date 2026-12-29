@@ -1092,7 +1092,7 @@ export default function RDPriceCalculator({ presetProduct } = {}) {
                                     <td><input list="rmDatalist" placeholder="Search RM code / name…" defaultValue={r.code ? r.code + ' — ' + r.name : r.name} onChange={e => handleFormulaMatPick(i, e.target.value)} /></td>
                                     <td><input type="number" min="0" step="0.1" value={r.qty} onChange={e => updateFormulaRow(i, { qty: parseFloat(e.target.value) || 0 })} /></td>
                                     <td style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{r.unit || '—'}</td>
-                                    <td style={{ fontSize: '11px' }}>{r.code ? fmtMoney(r.unitPrice) : '—'}</td>
+                                    <td><input type="number" min="0" step="0.01" value={r.unitPrice} onChange={e => updateFormulaRow(i, { unitPrice: parseFloat(e.target.value) || 0 })} /></td>
                                     <td className="f-cost">{fmtMoney(cost)}</td>
                                     <td><button className="f-del" onClick={() => removeFormulaRow(i)}><Trash2 size={13} /></button></td>
                                   </>
