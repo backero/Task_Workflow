@@ -24,10 +24,10 @@ function addDays(date, offset) { const point = new Date(`${date}T00:00:00+05:30`
 // Use noon IST for weekday math. At India midnight, UTC is still the prior
 // day and would incorrectly make a Tuesday look like the start of a week.
 function mondayOf(date = istDate()) { const point = new Date(`${date}T12:00:00+05:30`); return addDays(date, -((point.getUTCDay() + 6) % 7)); }
-// Start with the most recently completed Monday-Sunday period. A brand-new
-// week has future dates by definition, so opening it by default made a valid
-// historical report look empty on Sunday/Monday.
-function lastCompletedMonday() { return mondayOf(addDays(istDate(), -1)); }
+// Start with the most recently completed Monday-Sunday period. The current
+// Monday is still an in-progress week, so subtract one full week from the
+// current Monday instead of treating yesterday's Monday as completed.
+function lastCompletedMonday() { return addDays(mondayOf(), -7); }
 function dateLabel(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' }); }
 function fullDate(value) { return new Date(`${value}T00:00:00+05:30`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' }); }
 // formatter is either an Intl.NumberFormat instance (number, inr — has .format())
