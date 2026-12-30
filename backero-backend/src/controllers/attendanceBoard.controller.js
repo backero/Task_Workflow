@@ -46,6 +46,7 @@ exports.getToday = asyncHandler(async (req, res) => {
       employeeId: e._id, employeeCode: e.employeeCode, fullName: e.fullName,
       departmentName: e.departmentId?.name || null,
       status: att?.status || null, checkIn: att?.checkIn || null, checkOut: att?.checkOut || null,
+      workedHours: att?.workedHours || 0,
       isCorrected: att?.isCorrected || false, attendanceId: att?._id || null,
     };
   });

@@ -1,5 +1,7 @@
 const AttendanceLog = require('../models/AttendanceLog');
 const Employee = require('../models/Employee');
+const Attendance = require('../models/Attendance');
+const AttendanceEvent = require('../models/AttendanceEvent');
 const { asyncHandler, sendSuccess, sendError } = require('../utils/helpers');
 
 exports.checkIn = asyncHandler(async (req, res) => {
@@ -135,6 +137,55 @@ exports.getTodayStatus = asyncHandler(async (req, res) => {
     checkOutTime: attendanceLog.checkOutTime,
     hoursWorked,
     attendanceLog
+  });
+});
+
+// Device-driven status — unlike getTodayStatus (manual GPS punch via AttendanceLog,
+// kept for backward compat), this reads the real attendance pipeline (AttendanceEvent +
+// Attendance, populated by jiSECURE/ADMS device punches via attendanceProcessor.service.js).
+// "Today" is bucketed the same way attendanceIngest.service.js derives attendanceDate — the
+// UTC calendar date of the event instant, not an IST-adjusted one — so this always looks at
+// the same Attendance document the processor actually wrote.
+exports.getLiveStatus = asyncHandler(async (req, res) => {
+  const organizationId = req.user.organizationId;
+  const userId = req.user._id;
+
+  const employee = await Employee.findOne({ userId, organizationId, deletedAt: null });
+  if (!employee) {
+    return sendSuccess(res, { status: 'no-employee-profile' });
+  }
+
+  const now = new Date();
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60 * 1000);
+
+  const [lastEvent, attendance] = await Promise.all([
+    AttendanceEvent.findOne({
+      organizationId, employeeId: employee._id,
+      eventTimestamp: { $gte: dayStart, $lt: dayEnd },
+    }).sort({ eventTimestamp: -1 }).lean(),
+    Attendance.findOne({ organizationId, employeeId: employee._id, attendanceDate: dayStart }).lean(),
+  ]);
+
+  if (!lastEvent) {
+    return sendSuccess(res, { status: 'not-checked-in' });
+  }
+
+  if (lastEvent.eventType === 'CHECK_IN') {
+    return sendSuccess(res, {
+      status: 'checked-in',
+      currentSessionStart: lastEvent.eventTimestamp,
+      // Hours already banked from earlier closed sessions today, before this
+      // still-open one — the frontend adds the live-running elapsed time on top.
+      workedHoursBeforeThisSession: attendance?.workedHours || 0,
+    });
+  }
+
+  return sendSuccess(res, {
+    status: 'checked-out',
+    checkInTime: attendance?.checkIn || null,
+    checkOutTime: lastEvent.eventTimestamp,
+    workedHours: attendance?.workedHours || 0,
   });
 });
 

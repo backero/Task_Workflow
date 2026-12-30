@@ -408,6 +408,7 @@ function TodayBoard({ hasPermission }) {
     { title: 'Status', dataIndex: 'status', key: 'status', align: 'center', render: (v) => v ? <Tag color={STATUS_COLOR[v] || 'default'}>{v}</Tag> : <Tag>NO RECORD</Tag> },
     { title: 'Check-in', dataIndex: 'checkIn', key: 'checkIn', render: fmtTime },
     { title: 'Check-out', dataIndex: 'checkOut', key: 'checkOut', render: fmtTime },
+    { title: 'Hours Worked', dataIndex: 'workedHours', key: 'workedHours', align: 'center', render: (v) => v ? `${v.toFixed(2)}h` : '—' },
     { title: '', dataIndex: 'isCorrected', key: 'isCorrected', width: 40, render: (v) => v ? <Tag color="blue" style={{ fontSize: 10 }}>Corr.</Tag> : null },
   ];
 
