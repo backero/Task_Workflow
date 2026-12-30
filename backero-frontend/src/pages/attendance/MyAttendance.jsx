@@ -104,8 +104,8 @@ export default function MyAttendance() {
   const columns = [
     { title: 'Date', dataIndex: 'attendanceDate', key: 'attendanceDate', render: (v) => dayjs(v).format('DD MMM YYYY') },
     { title: 'Status', dataIndex: 'status', key: 'status', align: 'center', render: (v) => <Tag color={STATUS_COLOR[v] || 'default'}>{v || 'NO RECORD'}</Tag> },
-    { title: 'Check-in', dataIndex: 'checkIn', key: 'checkIn', render: (v) => v ? dayjs(v).format('HH:mm') : '—' },
-    { title: 'Check-out', dataIndex: 'checkOut', key: 'checkOut', render: (v) => v ? dayjs(v).format('HH:mm') : '—' },
+    { title: 'Check-in', dataIndex: 'checkIn', key: 'checkIn', render: (v) => v ? dayjs(v).format('HH:mm:ss') : '—' },
+    { title: 'Check-out', dataIndex: 'checkOut', key: 'checkOut', render: (v) => v ? dayjs(v).format('HH:mm:ss') : '—' },
     ...(hasPermission('attendance:correct') ? [{
       title: '', key: 'actions', align: 'right',
       render: (_, r) => <Button size="small" onClick={() => setCorrectingRow(r)}>Request Correction</Button>,

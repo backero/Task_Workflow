@@ -18,10 +18,10 @@ const STATUS_COLOR = {
 };
 
 function fmtTime(v) {
-  return v ? dayjs(v).format('HH:mm') : '—';
+  return v ? dayjs(v).format('HH:mm:ss') : '—';
 }
 function fmtDateTime(v) {
-  return v ? dayjs(v).format('DD MMM, HH:mm') : '—';
+  return v ? dayjs(v).format('DD MMM, HH:mm:ss') : '—';
 }
 
 // ── Employee history + correction drawer ────────────────────────────────────
