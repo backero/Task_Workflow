@@ -182,8 +182,10 @@ async function checkLongTimeClientsWithoutFollowup() {
     }).limit(20);
 
     for (const client of longTimeClients) {
+      const referenceDate = client.lastFollowupDate || client.createdAt;
+      if (!referenceDate) continue;
       const daysWithoutFollowup = Math.floor(
-        (Date.now() - (client.lastFollowupDate?.getTime() || client.createdAt.getTime())) /
+        (Date.now() - new Date(referenceDate).getTime()) /
         (1000 * 60 * 60 * 24)
       );
 
@@ -217,8 +219,9 @@ async function checkUpcomingClientsFromTrend() {
     }).limit(15);
 
     for (const client of upcomingClients) {
+      if (!client.nextExpectedVisitDate) continue;
       const daysUntilVisit = Math.floor(
-        (client.nextExpectedVisitDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+        (new Date(client.nextExpectedVisitDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
       );
 
       console.log(

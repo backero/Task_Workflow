@@ -31,14 +31,19 @@ const kycSchema = new mongoose.Schema({
 
 const KYC = mongoose.model('KYC', kycSchema);
 
-// Client Schema
+// Client Schema — strict:false because this script only needs a few fields
+// but must still see whatever real date fields (createdAt, lastFollowupDate,
+// nextExpectedVisitDate, lastOrderDate) the main app's Client model actually
+// stores; without it Mongoose silently hides every undeclared field as
+// undefined on read, which crashed every cycle when code below called
+// .getTime() on them (see kyc-monitor crash history).
 const clientSchema = new mongoose.Schema({
   _id: mongoose.Schema.Types.ObjectId,
   name: String,
   email: String,
   phone: String,
   status: String,
-}, { collection: 'clients' });
+}, { collection: 'clients', strict: false });
 
 const Client = mongoose.model('Client', clientSchema);
 
@@ -292,8 +297,10 @@ async function checkLongTimeClientsWithoutFollowup() {
     }).limit(20);
 
     for (const client of longTimeClients) {
+      const referenceDate = client.lastFollowupDate || client.createdAt;
+      if (!referenceDate) continue;
       const daysWithoutFollowup = Math.floor(
-        (Date.now() - (client.lastFollowupDate?.getTime() || client.createdAt.getTime())) / (1000 * 60 * 60 * 24)
+        (Date.now() - new Date(referenceDate).getTime()) / (1000 * 60 * 60 * 24)
       );
 
       console.log(
@@ -331,8 +338,9 @@ async function checkUpcomingClientsFromTrend() {
     }).limit(15);
 
     for (const client of upcomingClients) {
+      if (!client.nextExpectedVisitDate) continue;
       const daysUntilVisit = Math.floor(
-        (client.nextExpectedVisitDate.getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+        (new Date(client.nextExpectedVisitDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
       );
 
       console.log(
