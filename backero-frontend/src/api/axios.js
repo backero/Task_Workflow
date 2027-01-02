@@ -58,7 +58,7 @@ api.interceptors.response.use(
       try {
         const res = await axios.post('/api/auth/refresh', {}, {
           withCredentials: true,
-          baseURL: import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000',
+          baseURL: import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') || 'http://localhost:5000',
         });
         const { accessToken } = res.data;
         useAuthStore.getState().setToken(accessToken);
