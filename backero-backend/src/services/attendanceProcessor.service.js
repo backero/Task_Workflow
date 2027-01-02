@@ -29,11 +29,15 @@ async function getEffectiveRules(organizationId, targetDate) {
   return effective;
 }
 
-// `isPartTime` bypasses LATE/HALF_DAY/EARLY_LEAVE entirely — part-time staff
-// work flexible hours (no fixed shift to be late against or leave early
-// from, and no half-day concept when the whole shift is only a few hours),
-// so any day with a complete check-in/check-out pair is just PRESENT.
-function deriveStatus(checkIn, checkOut, targetDate, rules, workedHours, isPartTime = false) {
+// Open shift (project decision 2027-01-02): no fixed clock-time shift to be
+// late against or leave early from, for anyone — full-time or part-time.
+// Every employee just needs to accumulate their own required hours
+// (HALF_DAY_MIN_HOURS, org default or per-employee override — e.g. 8h for
+// most full-time staff, 6.5h/7h for specific individuals, 5h for part-time)
+// across however many check-in/check-out punches it takes, breaks included.
+// Below that threshold is HALF_DAY, at or above is PRESENT. LATE/EARLY_LEAVE
+// are no longer derived (kept in ATTENDANCE_STATUSES for historical rows).
+function deriveStatus(checkIn, checkOut, targetDate, rules, workedHours) {
   if (!checkIn) return 'ABSENT';
 
   if (!checkOut) {
@@ -41,30 +45,8 @@ function deriveStatus(checkIn, checkOut, targetDate, rules, workedHours, isPartT
     return targetDate.getTime() >= todayUTC.getTime() ? 'INCOMPLETE' : 'MISSING_PUNCH';
   }
 
-  if (isPartTime) return 'PRESENT';
-
-  const [shiftHour, shiftMinute] = String(rules.SHIFT_START_TIME).split(':').map(Number);
-  const shiftStart = new Date(Date.UTC(
-    targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate(), shiftHour, shiftMinute,
-  ));
-  const [endHour, endMinute] = String(rules.SHIFT_END_TIME).split(':').map(Number);
-  const shiftEnd = new Date(Date.UTC(
-    targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate(), endHour, endMinute,
-  ));
-  const lateThresholdMs = Number(rules.LATE_THRESHOLD_MINUTES) * 60 * 1000;
-  const halfDayAfterLateMs = Number(rules.HALF_DAY_AFTER_LATE_MINUTES) * 60 * 1000;
-  const earlyLeaveThresholdMs = Number(rules.EARLY_LEAVE_THRESHOLD_MINUTES) * 60 * 1000;
   const halfDayMinHours = Number(rules.HALF_DAY_MIN_HOURS);
-
-  // Precedence: LATE (arrival issue) > HALF_DAY (worked hours too short) >
-  // EARLY_LEAVE (left before shift end, but still cleared HALF_DAY_MIN_HOURS)
-  // > PRESENT. A late arrival who also worked short hours is LATE, not
-  // HALF_DAY; a half-day is a stronger signal than an early checkout alone.
-  if (halfDayAfterLateMs > 0 && checkIn.getTime() >= shiftStart.getTime() + halfDayAfterLateMs) return 'HALF_DAY';
-  if (checkIn.getTime() > shiftStart.getTime() + lateThresholdMs) return 'LATE';
-  if (workedHours < halfDayMinHours) return 'HALF_DAY';
-  if (checkOut.getTime() < shiftEnd.getTime() - earlyLeaveThresholdMs) return 'EARLY_LEAVE';
-  return 'PRESENT';
+  return workedHours < halfDayMinHours ? 'HALF_DAY' : 'PRESENT';
 }
 
 /** Pairs a day's raw events into Keka-style multi-punch sessions: opens a
@@ -139,26 +121,16 @@ async function derive(organizationId, employeeId, targetDate) {
   const checkOut = sessions.length ? sessions[sessions.length - 1].checkOut : null;
   const workedHours = sessions.reduce((sum, s) => sum + (s.checkOut.getTime() - s.checkIn.getTime()) / (1000 * 60 * 60), 0);
 
-  const employee = await Employee.findById(employeeId).select('shiftStartTime shiftEndTime halfDayMinHours employmentType').lean();
-  const isPartTime = employee?.employmentType === 'PART_TIME';
+  const employee = await Employee.findById(employeeId).select('halfDayMinHours').lean();
 
-  // Org-wide rules, overridden where the Employee record sets its own shift
-  // hours — skipped entirely for part-time (flexible hours, no fixed shift
-  // to apply them against) rather than wastefully computed and unused.
-  let rules = null;
-  if (!isPartTime) {
-    rules = await getEffectiveRules(organizationId, targetDate);
-    if (employee) {
-      rules = {
-        ...rules,
-        SHIFT_START_TIME: employee.shiftStartTime || rules.SHIFT_START_TIME,
-        SHIFT_END_TIME: employee.shiftEndTime || rules.SHIFT_END_TIME,
-        HALF_DAY_MIN_HOURS: employee.halfDayMinHours != null ? employee.halfDayMinHours : rules.HALF_DAY_MIN_HOURS,
-      };
-    }
+  // Org-wide required-hours default, overridden where the Employee record
+  // sets its own (open-shift model — see deriveStatus).
+  let rules = await getEffectiveRules(organizationId, targetDate);
+  if (employee?.halfDayMinHours != null) {
+    rules = { ...rules, HALF_DAY_MIN_HOURS: employee.halfDayMinHours };
   }
 
-  const status = deriveStatus(checkIn, checkOut, targetDate, rules, workedHours, isPartTime);
+  const status = deriveStatus(checkIn, checkOut, targetDate, rules, workedHours);
   return { status, checkIn, checkOut, sessions, workedHours };
 }
 
