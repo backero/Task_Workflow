@@ -169,6 +169,7 @@ export default function App() {
   }, [showSplash]);
 
   useEffect(() => {
+    console.log('[Socket] auth effect:', { hasToken: !!token, hasUser: !!user });
     if (token && user) {
       connect(token);
     } else {

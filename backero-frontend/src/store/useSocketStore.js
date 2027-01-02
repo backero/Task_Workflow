@@ -11,16 +11,24 @@ export const useSocketStore = create((set, get) => ({
     const existing = get().socket;
     if (existing?.connected) return;
 
-    const socket = io(import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000', {
+    const url = import.meta.env.VITE_API_URL?.replace('/api', '') || 'http://localhost:5000';
+    console.log('[Socket] connecting to', url);
+    const socket = io(url, {
       auth: { token },
       transports: ['websocket', 'polling'],
     });
 
     socket.on('connect', () => {
+      console.log('[Socket] connected', socket.id);
       set({ isConnected: true });
     });
 
-    socket.on('disconnect', () => {
+    socket.on('connect_error', (err) => {
+      console.error('[Socket] connect_error:', err.message);
+    });
+
+    socket.on('disconnect', (reason) => {
+      console.log('[Socket] disconnected:', reason);
       set({ isConnected: false });
     });
 
