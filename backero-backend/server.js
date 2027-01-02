@@ -70,6 +70,7 @@ const savedQuotesRoutes       = require('./src/routes/savedQuotes.routes');
 const productHistoryRoutes    = require('./src/routes/productHistory.routes');
 const remainderRoutes         = require('./src/routes/remainder.routes');
 const waChatsRoutes           = require('./src/routes/waChats.routes');
+const bounceGuardCallsRoutes  = require('./src/routes/bounceGuardCalls.routes');
 const admsPushRoutes          = require('./src/routes/admsPush.routes');
 const jisecureRoutes          = require('./src/routes/jisecure.routes');
 const internalSyncRoutes      = require('./src/routes/internalSync.routes');
@@ -279,6 +280,7 @@ app.use('/api/saved-quotes', savedQuotesRoutes);
 app.use('/api/product-history', productHistoryRoutes);
 app.use('/api/remainders', remainderRoutes);
 app.use('/api/wa-chats', waChatsRoutes);
+app.use('/api/bounce-guard', bounceGuardCallsRoutes);
 // Mounted at the root, not under /api — ZKTeco/eSSL device firmware always
 // hits a fixed /iclock/... path regardless of the server URL configured on
 // the device, and can't send our JWT auth. See admsPush.routes.js.
