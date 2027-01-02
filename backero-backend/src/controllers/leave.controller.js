@@ -55,12 +55,12 @@ exports.apply = asyncHandler(async (req, res) => {
 });
 
 exports.cancel = asyncHandler(async (req, res) => {
-  const request = await leaveService.cancelRequest(req.user.organizationId, req.user._id, req.params.id);
+  const request = await leaveService.cancelRequest(req.user.organizationId, req.user._id, req.params.id, { io: req.app.get('io') });
   sendSuccess(res, { request }, 'Leave request cancelled');
 });
 
 exports.approve = asyncHandler(async (req, res) => {
-  const request = await leaveService.decideRequest(req.user.organizationId, req.user._id, req.params.id, 'APPROVED', req.body?.note);
+  const request = await leaveService.decideRequest(req.user.organizationId, req.user._id, req.params.id, 'APPROVED', req.body?.note, { io: req.app.get('io') });
   sendSuccess(res, { request }, 'Leave request approved');
 });
 

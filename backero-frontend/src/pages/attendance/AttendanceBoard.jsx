@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { CalendarCheck, CalendarDays, Search, TriangleAlert, Settings as SettingsIcon, X, Clock, ShieldCheck, FileDown } from 'lucide-react';
@@ -7,6 +7,7 @@ import toast from 'react-hot-toast';
 import { Button, Card, Col, DatePicker, Drawer, Empty, Input, Modal, Row, Select, Space, Statistic, Table, Tabs, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { usePermissions } from '../../store/usePermissions';
+import { useSocketStore } from '../../store/useSocketStore';
 import HolidaysCard from '../../components/attendance/HolidaysCard';
 
 const { Title, Text, Paragraph } = Typography;
@@ -400,6 +401,24 @@ function TodayBoard({ hasPermission }) {
     }).then((r) => r.data),
   });
   const rows = data?.data || [];
+
+  // Live updates — the backend emits attendance:updated on every punch/leave-
+  // driven reprocess (attendanceProcessor.service.js), but this board only
+  // refetches on an explicit action otherwise, so a real device punch or a
+  // leave approval wouldn't show up without a manual reload. Only refetch
+  // when the event is for the date currently on screen.
+  const qc = useQueryClient();
+  const { socket } = useSocketStore();
+  const onAttendanceUpdated = useCallback((payload) => {
+    if (payload?.attendanceDate === date.format('YYYY-MM-DD')) {
+      qc.invalidateQueries({ queryKey: ['attendance-today'] });
+    }
+  }, [qc, date]);
+  useEffect(() => {
+    if (!socket) return;
+    socket.on('attendance:updated', onAttendanceUpdated);
+    return () => socket.off('attendance:updated', onAttendanceUpdated);
+  }, [socket, onAttendanceUpdated]);
 
   const columns = [
     { title: 'Code', dataIndex: 'employeeCode', key: 'employeeCode', render: (v) => <Text style={{ fontFamily: 'monospace', fontSize: 12 }}>{v}</Text> },

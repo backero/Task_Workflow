@@ -8,7 +8,8 @@ const LeaveBalance = require('../models/LeaveBalance');
 const LeaveRequest = require('../models/LeaveRequest');
 const Holiday = require('../models/Holiday');
 const AttendancePolicy = require('../models/AttendancePolicy');
-const { dayBoundsUTC, getEffectiveWeekOffDays } = require('./attendanceProcessor.service');
+const { dayBoundsUTC, getEffectiveWeekOffDays, process: processAttendanceDay } = require('./attendanceProcessor.service');
+const { getOrCreatePeriodForDate } = require('./attendancePeriods.service');
 const { recordAuditEvent } = require('./attendanceAudit.service');
 
 function fail(status, code, message) {
@@ -187,15 +188,16 @@ async function applyForLeave(organizationId, userId, { leaveTypeId, startDate, e
   });
 }
 
-async function cancelRequest(organizationId, userId, requestId) {
+async function cancelRequest(organizationId, userId, requestId, { io } = {}) {
   const employee = await resolveEmployeeForUser(organizationId, userId);
   const request = await LeaveRequest.findOne({ _id: requestId, organizationId, employeeId: employee._id });
   if (!request) throw fail(404, 'not_found', 'Leave request not found.');
   if (!['PENDING', 'APPROVED'].includes(request.status)) throw fail(409, 'not_cancellable', 'Only pending or approved requests can be cancelled.');
 
+  const wasApproved = request.status === 'APPROVED';
   const leaveType = await LeaveType.findById(request.leaveTypeId).select('code');
   const policy = await AttendancePolicy.findOne({ organizationId }).lean();
-  if (request.status === 'APPROVED' && cycleAllowanceFor(leaveType || {}, policy) == null) {
+  if (wasApproved && cycleAllowanceFor(leaveType || {}, policy) == null) {
     await LeaveBalance.updateOne(
       { organizationId, employeeId: request.employeeId, leaveTypeId: request.leaveTypeId, year: request.startDate.getUTCFullYear() },
       { $inc: { usedDays: -request.workingDays } },
@@ -203,10 +205,28 @@ async function cancelRequest(organizationId, userId, requestId) {
   }
   request.status = 'CANCELLED';
   await request.save();
+
+  // Mirror of decideRequest's reprocessing — an already-approved leave that
+  // gets cancelled would otherwise leave stale ON_LEAVE days on the
+  // Attendance Board (especially future ones, which the nightly cron won't
+  // reach until that date becomes "yesterday").
+  if (wasApproved) {
+    for (const date of eachDate(request.startDate, request.endDate)) {
+      try {
+        const period = await getOrCreatePeriodForDate(organizationId, date);
+        if (period.status !== 'FINALIZED') {
+          await processAttendanceDay(organizationId, request.employeeId, date, { io });
+        }
+      } catch (err) {
+        // Same rationale as decideRequest — don't let one bad date block the rest.
+      }
+    }
+  }
+
   return request;
 }
 
-async function decideRequest(organizationId, actorUserId, requestId, decision, note) {
+async function decideRequest(organizationId, actorUserId, requestId, decision, note, { io } = {}) {
   const request = await LeaveRequest.findOne({ _id: requestId, organizationId });
   if (!request) throw fail(404, 'not_found', 'Leave request not found.');
   if (request.status !== 'PENDING') throw fail(409, 'already_decided', 'This request has already been decided.');
@@ -244,6 +264,27 @@ async function decideRequest(organizationId, actorUserId, requestId, decision, n
     organizationId, actorUserId, action: `leave_request.${decision.toLowerCase()}`,
     entityType: 'LeaveRequest', entityId: request._id, newValue: { decision, note },
   });
+
+  // Without this, an approved leave only shows as ON_LEAVE on the Attendance
+  // Board the day *after* it happens, via the nightly cron (which only
+  // derives "yesterday") — a same-day or future approval would otherwise sit
+  // as "NO RECORD" until then. Re-deriving every covered date immediately
+  // (skipping any already-FINALIZED payroll period, same guard as the live
+  // webhook path in attendanceIngest.service.js) makes it live right away.
+  if (decision === 'APPROVED') {
+    for (const date of eachDate(request.startDate, request.endDate)) {
+      try {
+        const period = await getOrCreatePeriodForDate(organizationId, date);
+        if (period.status !== 'FINALIZED') {
+          await processAttendanceDay(organizationId, request.employeeId, date, { io });
+        }
+      } catch (err) {
+        // One bad date must not block the rest of the range or the approval
+        // itself (already saved above) — the nightly cron still catches up.
+      }
+    }
+  }
+
   return request;
 }
 

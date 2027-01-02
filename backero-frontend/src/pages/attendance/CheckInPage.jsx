@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Card, Space, Tag } from 'antd';
 import { ClockCircleOutlined, CheckCircleOutlined, StopOutlined } from '@ant-design/icons';
 import { api } from '../../api';
+import { useSocketStore } from '../../store/useSocketStore';
 import './CheckInPage.css';
 
 function fmtElapsed(totalSeconds) {
@@ -22,11 +23,21 @@ export default function CheckInPage() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const tickRef = useRef(null);
 
+  const { socket } = useSocketStore();
+
   useEffect(() => {
     fetchLiveStatus();
+    // 15s poll is just a fallback — the real-time path is the socket event
+    // below, fired the moment a device punch is processed (no 15s lag).
     const poll = setInterval(fetchLiveStatus, 15000);
     return () => clearInterval(poll);
   }, []);
+
+  useEffect(() => {
+    if (!socket) return;
+    socket.on('attendance:updated', fetchLiveStatus);
+    return () => socket.off('attendance:updated', fetchLiveStatus);
+  }, [socket]);
 
   useEffect(() => {
     clearInterval(tickRef.current);
